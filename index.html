@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phân tích ván đấu Chess.com</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #1a1a2e; color: #e0e0e0; min-height: 100vh; padding: 20px;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 1.5rem; margin-bottom: 16px; color: #f0c040; }
+  .layout { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+  .board-section { flex: 0 0 480px; }
+  .panel { flex: 1; min-width: 300px; max-width: 500px; }
+  #board { width: 480px; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+  .controls { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .controls button {
+    padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;
+    background: #3a3a5c; color: #e0e0e0; font-size: 0.9rem; transition: background 0.2s;
+  }
+  .controls button:hover { background: #4a4a7c; }
+  .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .controls button.primary { background: #f0c040; color: #1a1a2e; font-weight: 600; }
+  .controls button.primary:hover { background: #ffd060; }
+  .input-group { margin-bottom: 12px; }
+  .input-group label { display: block; font-size: 0.85rem; color: #aaa; margin-bottom: 4px; }
+  .input-group input, .input-group textarea {
+    width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #3a3a5c;
+    background: #22223a; color: #e0e0e0; font-size: 0.9rem;
+  }
+  .input-group textarea { resize: vertical; min-height: 60px; font-family: monospace; font-size: 0.8rem; }
+  .status { font-size: 0.85rem; color: #aaa; margin-top: 8px; min-height: 1.2em; }
+  .status.error { color: #e06060; }
+  .status.success { color: #60c060; }
+  .move-list { max-height: 300px; overflow-y: auto; margin-top: 12px; border-radius: 6px; background: #22223a; padding: 8px; }
+  .move-row { display: flex; align-items: center; padding: 4px 6px; border-radius: 4px; font-size: 0.85rem; }
+  .move-row:hover { background: #2a2a4a; }
+  .move-row.current { background: #3a3a6a; }
+  .move-num { width: 30px; color: #888; }
+  .move-san { width: 60px; font-family: monospace; }
+  .move-eval { width: 60px; text-align: right; font-family: monospace; font-size: 0.8rem; }
+  .move-badge { margin-left: 6px; padding: 1px 6px; border-radius: 3px; font-size: 0.7rem; font-weight: 600; }
+  .badge-best { background: #2a6a2a; color: #90ff90; }
+  .badge-excellent { background: #2a5a3a; color: #80ffa0; }
+  .badge-good { background: #2a4a5a; color: #80c0ff; }
+  .badge-inaccuracy { background: #6a5a2a; color: #ffd080; }
+  .badge-mistake { background: #6a3a2a; color: #ffa080; }
+  .badge-blunder { background: #6a2a2a; color: #ff8080; }
+  .eval-bar-container { height: 20px; background: #22223a; border-radius: 10px; overflow: hidden; margin-top: 8px; position: relative; }
+  .eval-bar-fill { height: 100%; background: linear-gradient(90deg, #e0e0e0, #f0c040); transition: width 0.3s; }
+  .eval-bar-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 0.75rem; font-weight: 600; color: #1a1a2e; }
+  .eval-graph { margin-top: 12px; border-radius: 6px; background: #22223a; padding: 8px; }
+  .eval-graph canvas { width: 100%; height: 80px; display: block; }
+  .engine-status { font-size: 0.8rem; color: #888; margin-top: 8px; }
+  .engine-status.active { color: #60c060; }
+  .engine-status.fallback { color: #f0c040; }
+  .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #3a3a5c; border-top-color: #f0c040; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 6px; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (max-width: 1020px) {
+    .board-section { flex: 0 0 100%; }
+    #board { width: 100%; max-width: 480px; margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>♟ Phân tích ván đấu Chess.com</h1>
+  <div class="layout">
+    <div class="board-section">
+      <div id="board"></div>
+      <div class="controls">
+        <button id="btnPrev">◀ Nước trước</button>
+        <button id="btnNext">Nước sau ▶</button>
+        <button id="btnStart">⏮ Đầu ván</button>
+        <button id="btnEnd">Cuối ván ⏭</button>
+      </div>
+      <div class="eval-bar-container">
+        <div class="eval-bar-fill" id="evalFill" style="width: 50%"></div>
+        <div class="eval-bar-label" id="evalLabel">0.0</div>
+      </div>
+      <div class="eval-graph">
+        <canvas id="evalCanvas" width="480" height="80"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="input-group">
+        <label>Tên người chơi Chess.com (lấy ván gần đây)</label>
+        <input type="text" id="username" placeholder="VD: Hikaru" value="Hikaru">
+      </div>
+      <div class="controls" style="margin-bottom: 12px;">
+        <button id="btnFetch" class="primary">📥 Lấy ván đấu</button>
+      </div>
+      <div class="input-group">
+        <label>Hoặc dán PGN trực tiếp</label>
+        <textarea id="pgnInput" placeholder="[Event &quot;...&quot;]&#10;1. e4 e5 2. Nf3 ..."></textarea>
+      </div>
+      <div class="controls" style="margin-bottom: 12px;">
+        <button id="btnLoadPgn">📂 Tải PGN</button>
+        <button id="btnAnalyze" class="primary">🔍 Phân tích</button>
+      </div>
+      <div class="status" id="status"></div>
+      <div class="engine-status" id="engineStatus">Engine: Đang kiểm tra...</div>
+      <div class="move-list" id="moveList">
+        <div style="color: #666; text-align: center; padding: 20px;">Chưa có ván đấu</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  // ========== Trạng thái toàn cục ==========
+  let game = new Chess();
+  let board = null;
+  let moveHistory = [];      // [{ san, fen, eval, classification, color }]
+  let currentIndex = -1;     // Vị trí hiện tại trong moveHistory
+  let isAnalyzing = false;
+  let engineReady = false;
+  let stockfish = null;
+  let useFallback = false;
+
+  // ========== Khởi tạo bàn cờ ==========
+  board = Chessboard('board', {
+    position: 'start',
+    draggable: false,
+    pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+  });
+
+  // ========== Khởi tạo Stockfish ==========
+  function initEngine() {
+    const statusEl = document.getElementById('engineStatus');
+    try {
+      // Thử tải Stockfish từ CDN (có thể thất bại do CORS)
+      stockfish = new Worker('https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js');
+      stockfish.postMessage('uci');
+
+      const timeout = setTimeout(() => {
+        if (!engineReady) {
+          statusEl.textContent = 'Engine: Stockfish không phản hồi, dùng chế độ fallback';
+          statusEl.className = 'engine-status fallback';
+          useFallback = true;
+          stockfish = null;
+        }
+      }, 3000);
+
+      stockfish.addEventListener('message', function(e) {
+        const line = e.data;
+        if (typeof line === 'string' && line.includes('uciok')) {
+          clearTimeout(timeout);
+          engineReady = true;
+          useFallback = false;
+          statusEl.textContent = 'Engine: Stockfish WASM đã sẵn sàng';
+          statusEl.className = 'engine-status active';
+          stockfish.postMessage('setoption name Threads value 1');
+          stockfish.postMessage('setoption name Hash value 32');
+        }
+      });
+
+      stockfish.addEventListener('error', function() {
+        clearTimeout(timeout);
+        statusEl.textContent = 'Engine: Không thể tải Stockfish, dùng chế độ fallback';
+        statusEl.className = 'engine-status fallback';
+        useFallback = true;
+        stockfish = null;
+      });
+    } catch (err) {
+      statusEl.textContent = 'Engine: Lỗi khởi tạo, dùng chế độ fallback';
+      statusEl.className = 'engine-status fallback';
+      useFallback = true;
+      stockfish = null;
+    }
+  }
+
+  // ========== Chuyển đổi centipawn sang xác suất thắng ==========
+  // Tham khảo công thức logistic của lichess / chess-review
+  function cpToWinProb(cp) {
+    return 1 / (1 + Math.exp(-0.00368208 * cp));
+  }
+
+  // ========== Phân tích fallback (không cần engine) ==========
+  // Đánh giá dựa trên vật chất + heuristic đơn giản
+  function fallbackEval(fen) {
+    const g = new Chess(fen);
+    const board = g.board();
+    const values = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+    let score = 0;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const piece = board[r][c];
+        if (piece) {
+          const val = values[piece.type] || 0;
+          score += piece.color === 'w' ? val : -val;
+        }
+      }
+    }
+    // Thêm yếu tố vị trí đơn giản: trung tâm
+    const centerBonus = [
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 10, 10, 10, 10, 10, 10, 0],
+      [0, 10, 20, 20, 20, 20, 10, 0],
+      [0, 10, 20, 30, 30, 20, 10, 0],
+      [0, 10, 20, 30, 30, 20, 10, 0],
+      [0, 10, 20, 20, 20, 20, 10, 0],
+      [0, 10, 10, 10, 10, 10, 10, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0]
+    ];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const piece = board[r][c];
+        if (piece && piece.type !== 'k' && piece.type !== 'p') {
+          score += (piece.color === 'w' ? 1 : -1) * centerBonus[r][c];
+        }
+      }
+    }
+    return score;
+  }
+
+  // ========== Phân loại nước đi ==========
+  // Tham khảo mô hình Expected Points của Chess.com
+  function classifyMove(evalBefore, evalAfter, isBest) {
+    const wpBefore = cpToWinProb(evalBefore);
+    const wpAfter = cpToWinProb(evalAfter);
+    const loss = Math.max(0, wpBefore - wpAfter);
+
+    if (isBest) return { label: 'Best', cls: 'best' };
+    if (loss < 0.02) return { label: 'Excellent', cls: 'excellent' };
+    if (loss < 0.05) return { label: 'Good', cls: 'good' };
+    if (loss < 0.10) return { label: 'Inaccuracy', cls: 'inaccuracy' };
+    if (loss < 0.20) return { label: 'Mistake', cls: 'mistake' };
+    return { label: 'Blunder', cls: 'blunder' };
+  }
+
+  // ========== Phân tích một vị trí bằng Stockfish ==========
+  function analyzePosition(fen, depth) {
+    return new Promise((resolve) => {
+      if (useFallback || !stockfish) {
+        // Fallback: đánh giá tĩnh
+        const cp = fallbackEval(fen);
+        resolve({ cp: cp, bestMove: null });
+        return;
+      }
+
+      let bestEval = null;
+      let bestMove = null;
+      let resolved = false;
+
+      const handler = function(e) {
+        const line = e.data;
+        if (typeof line !== 'string') return;
+
+        // Phân tích dòng "info depth ... score cp X ... pv Y"
+        const cpMatch = line.match(/score cp (-?\d+)/);
+        const mateMatch = line.match(/score mate (-?\d+)/);
+        const pvMatch = line.match(/ pv (\S+)/);
+
+        if (cpMatch) {
+          bestEval = parseInt(cpMatch[1]);
+        } else if (mateMatch) {
+          const mateIn = parseInt(mateMatch[1]);
+          bestEval = mateIn > 0 ? 10000 - mateIn * 100 : -10000 - mateIn * 100;
+        }
+        if (pvMatch) bestMove = pvMatch[1];
+
+        if (line.includes('bestmove')) {
+          if (!resolved) {
+            resolved = true;
+            stockfish.removeEventListener('message', handler);
+            resolve({ cp: bestEval || 0, bestMove: bestMove });
+          }
+        }
+      };
+
+      stockfish.addEventListener('message', handler);
+      stockfish.postMessage('position fen ' + fen);
+      stockfish.postMessage('go depth ' + depth);
+
+      // Timeout an toàn
+      setTimeout(() => {
+        if (!resolved) {
+          resolved = true;
+          stockfish.removeEventListener('message', handler);
+          resolve({ cp: bestEval || fallbackEval(fen), bestMove: bestMove });
+        }
+      }, 5000);
+    });
+  }
+
+  // ========== Tải PGN ==========
+  function loadPgn(pgn) {
+    try {
+      const tempGame = new Chess();
+      tempGame.load_pgn(pgn);
+      if (tempGame.history().length === 0) {
+        setStatus('PGN không hợp lệ hoặc không có nước đi', 'error');
+        return false;
+      }
+
+      game = tempGame;
+      moveHistory = [];
+      currentIndex = -1;
+
+      // Xây dựng lịch sử nước đi
+      const tempGame2 = new Chess();
+      const moves = game.history({ verbose: true });
+      for (let i = 0; i < moves.length; i++) {
+        tempGame2.move(moves[i].san);
+        moveHistory.push({
+          san: moves[i].san,
+          fen: tempGame2.fen(),
+          eval: null,
+          classification: null,
+          color: moves[i].color
+        });
+      }
+
+      currentIndex = moveHistory.length - 1;
+      board.position(game.fen());
+      renderMoveList();
+      updateEvalBar(null);
+      drawEvalGraph();
+      setStatus('Đã tải ' + moveHistory.length + ' nước đi', 'success');
+      return true;
+    } catch (err) {
+      setStatus('Lỗi PGN: ' + err.message, 'error');
+      return false;
+    }
+  }
+
+  // ========== Phân tích toàn bộ ván đấu ==========
+  async function analyzeGame() {
+    if (moveHistory.length === 0) {
+      setStatus('Chưa có ván đấu để phân tích', 'error');
+      return;
+    }
+    if (isAnalyzing) return;
+
+    isAnalyzing = true;
+    document.getElementById('btnAnalyze').disabled = true;
+    setStatus('Đang phân tích...', '');
+
+    const depth = useFallback ? 0 : 12;
+
+    try {
+      // Đánh giá vị trí ban đầu
+      const startFen = new Chess().fen();
+      const startEval = await analyzePosition(startFen, depth);
+
+      let prevEval = startEval.cp;
+
+      for (let i = 0; i < moveHistory.length; i++) {
+        const move = moveHistory[i];
+        // Đánh giá vị trí sau nước đi
+        const afterEval = await analyzePosition(move.fen, depth);
+        move.eval = afterEval.cp;
+
+        // Phân loại
+        const isBest = afterEval.bestMove &&
+          move.san.startsWith(afterEval.bestMove.slice(0, 2)) &&
+          move.san.includes(afterEval.bestMove.slice(2, 4));
+
+        const cls = classifyMove(prevEval, afterEval.cp, isBest);
+        move.classification = cls;
+
+        prevEval = afterEval.cp;
+        setStatus(`Đang phân tích ${i + 1}/${moveHistory.length}: ${move.san}`, '');
+        renderMoveList();
+        await new Promise(r => setTimeout(r, 10));
+      }
+
+      setStatus('Phân tích hoàn tất', 'success');
+      drawEvalGraph();
+      updateEvalBar(moveHistory[currentIndex]?.eval ?? null);
+    } catch (err) {
+      setStatus('Lỗi phân tích: ' + err.message, 'error');
+    } finally {
+      isAnalyzing = false;
+      document.getElementById('btnAnalyze').disabled = false;
+    }
+  }
+
+  // ========== Render danh sách nước đi ==========
+  function renderMoveList() {
+    const container = document.getElementById('moveList');
+    if (moveHistory.length === 0) {
+      container.innerHTML = '<div style="color: #666; text-align: center; padding: 20px;">Chưa có ván đấu</div>';
+      return;
+    }
+
+    let html = '';
+    for (let i = 0; i < moveHistory.length; i++) {
+      const m = moveHistory[i];
+      const num = Math.floor(i / 2) + 1;
+      const isWhite = m.color === 'w';
+      const evalStr = m.eval !== null ? (m.eval / 100).toFixed(1) : '—';
+      const badge = m.classification
+        ? `<span class="move-badge badge-${m.classification.cls}">${m.classification.label}</span>`
+        : '';
+
+      if (isWhite) {
+        html += `<div class="move-row ${i === currentIndex ? 'current' : ''}" data-idx="${i}">`;
+        html += `<span class="move-num">${num}.</span>`;
+        html += `<span class="move-san">${m.san}</span>`;
+        html += `<span class="move-eval">${evalStr}</span>`;
+        html += badge;
+        html += `</div>`;
+      } else {
+        // Nước đen: thêm vào cùng dòng với nước trắng trước đó
+        // Đơn giản hóa: render riêng
+        html += `<div class="move-row ${i === currentIndex ? 'current' : ''}" data-idx="${i}" style="padding-left: 36px;">`;
+        html += `<span class="move-san">${m.san}</span>`;
+        html += `<span class="move-eval">${evalStr}</span>`;
+        html += badge;
+        html += `</div>`;
+      }
+    }
+    container.innerHTML = html;
+
+    // Gắn sự kiện click
+    container.querySelectorAll('.move-row').forEach(el => {
+      el.addEventListener('click', () => {
+        const idx = parseInt(el.dataset.idx);
+        goToMove(idx);
+      });
+    });
+
+    // Cuộn đến nước hiện tại
+    const current = container.querySelector('.move-row.current');
+    if (current) current.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ========== Di chuyển đến nước cụ thể ==========
+  function goToMove(index) {
+    if (index < 0 || index >= moveHistory.length) return;
+    currentIndex = index;
+
+    const tempGame = new Chess();
+    for (let i = 0; i <= index; i++) {
+      tempGame.move(moveHistory[i].san);
+    }
+    board.position(tempGame.fen());
+    renderMoveList();
+    updateEvalBar(moveHistory[index].eval);
+  }
+
+  // ========== Cập nhật thanh đánh giá ==========
+  function updateEvalBar(evalCp) {
+    const fill = document.getElementById('evalFill');
+    const label = document.getElementById('evalLabel');
+    if (evalCp === null || evalCp === undefined) {
+      fill.style.width = '50%';
+      label.textContent = '0.0';
+      return;
+    }
+    // Chuẩn hóa: +1000cp = 100% trắng, -1000cp = 0%
+    const pct = Math.min(100, Math.max(0, 50 + evalCp / 20));
+    fill.style.width = pct + '%';
+    label.textContent = (evalCp / 100).toFixed(1);
+  }
+
+  // ========== Vẽ đồ thị đánh giá ==========
+  function drawEvalGraph() {
+    const canvas = document.getElementById('evalCanvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (moveHistory.length === 0) {
+      ctx.fillStyle = '#666';
+      ctx.font = '12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Chưa có dữ liệu', w / 2, h / 2);
+      return;
+    }
+
+    // Vẽ đường giữa
+    ctx.strokeStyle = '#3a3a5c';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+
+    // Vẽ đường đánh giá
+    ctx.strokeStyle = '#f0c040';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+
+    const stepX = w / Math.max(1, moveHistory.length - 1);
+    for (let i = 0; i < moveHistory.length; i++) {
+      const evalCp = moveHistory[i].eval ?? 0;
+      const y = h / 2 - (evalCp / 1000) * (h / 2 - 4);
+      const x = i * stepX;
+      if (i === 0) ctx.moveTo(x, Math.max(4, Math.min(h - 4, y)));
+      else ctx.lineTo(x, Math.max(4, Math.min(h - 4, y)));
+    }
+    ctx.stroke();
+
+    // Điểm hiện tại
+    if (currentIndex >= 0 && currentIndex < moveHistory.length) {
+      const evalCp = moveHistory[currentIndex].eval ?? 0;
+      const y = h / 2 - (evalCp / 1000) * (h / 2 - 4);
+      const x = currentIndex * stepX;
+      ctx.fillStyle = '#f0c040';
+      ctx.beginPath();
+      ctx.arc(x, Math.max(4, Math.min(h - 4, y)), 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // ========== Lấy ván đấu từ Chess.com API ==========
+  async function fetchGames() {
+    const username = document.getElementById('username').value.trim();
+    if (!username) {
+      setStatus('Vui lòng nhập tên người chơi', 'error');
+      return;
+    }
+
+    setStatus('Đang lấy dữ liệu từ Chess.com...', '');
+    document.getElementById('btnFetch').disabled = true;
+
+    try {
+      // Lấy danh sách archive
+      const archiveRes = await fetch(`https://api.chess.com/pub/player/${username}/games/archives`);
+      if (!archiveRes.ok) throw new Error('Không tìm thấy người chơi hoặc API lỗi');
+      const archiveData = await archiveRes.json();
+      const archives = archiveData.archives;
+      if (!archives || archives.length === 0) throw new Error('Không có ván đấu nào');
+
+      // Lấy tháng gần nhất
+      const latestUrl = archives[archives.length - 1];
+      const gamesRes = await fetch(latestUrl);
+      if (!gamesRes.ok) throw new Error('Không lấy được danh sách ván');
+      const gamesData = await gamesRes.json();
+      const games = gamesData.games;
+      if (!games || games.length === 0) throw new Error('Tháng này không có ván đấu');
+
+      // Lấy ván gần nhất có PGN
+      let latestGame = null;
+      for (let i = games.length - 1; i >= 0; i--) {
+        if (games[i].pgn) {
+          latestGame = games[i];
+          break;
+        }
+      }
+      if (!latestGame) throw new Error('Không tìm thấy ván có PGN');
+
+      document.getElementById('pgnInput').value = latestGame.pgn;
+      const ok = loadPgn(latestGame.pgn);
+      if (ok) {
+        setStatus(`Đã lấy ván: ${latestGame.white} vs ${latestGame.black}`, 'success');
+      }
+    } catch (err) {
+      setStatus('Lỗi: ' + err.message, 'error');
+    } finally {
+      document.getElementById('btnFetch').disabled = false;
+    }
+  }
+
+  // ========== Tiện ích ==========
+  function setStatus(msg, type) {
+    const el = document.getElementById('status');
+    el.textContent = msg;
+    el.className = 'status' + (type ? ' ' + type : '');
+  }
+
+  // ========== Gắn sự kiện ==========
+  document.getElementById('btnPrev').addEventListener('click', () => goToMove(currentIndex - 1));
+  document.getElementById('btnNext').addEventListener('click', () => goToMove(currentIndex + 1));
+  document.getElementById('btnStart').addEventListener('click', () => goToMove(0));
+  document.getElementById('btnEnd').addEventListener('click', () => goToMove(moveHistory.length - 1));
+
+  document.getElementById('btnLoadPgn').addEventListener('click', () => {
+    const pgn = document.getElementById('pgnInput').value.trim();
+    if (!pgn) { setStatus('Vui lòng dán PGN', 'error'); return; }
+    loadPgn(pgn);
+  });
+
+  document.getElementById('btnAnalyze').addEventListener('click', analyzeGame);
+  document.getElementById('btnFetch').addEventListener('click', fetchGames);
+
+  // ========== Khởi động ==========
+  initEngine();
+  setStatus('Sẵn sàng. Nhập tên người chơi hoặc dán PGN.', '');
+})();
+</script>
+</body>
+</html>
