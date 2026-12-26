@@ -3,54 +3,54 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Phân tích ván đấu Chess.com</title>
+<title>Phân tích ván đấu Chess.com – 2-Pass Stockfish + Openings</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
 <style>
+  :root {
+    --bg:#16181d; --panel:#1f2229; --panel2:#262a33; --line:#323743;
+    --text:#e8e9ec; --muted:#9aa0ab; --accent:#6fa8ff;
+    --brill:#1bada6; --great:#5c8bb0; --best:#5fb35f; --exc:#8fc46a;
+    --good:#9db0a0; --book:#a88865; --forced:#7d8794;
+    --inacc:#e6b84a; --mist:#e8833a; --miss:#e06a5a; --blun:#d63b30;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background: #1a1a2e; color: #e0e0e0; min-height: 100vh; padding: 20px;
+    background: var(--bg); color: var(--text); min-height: 100vh; padding: 16px;
   }
-  .container { max-width: 1220px; margin: 0 auto; }
-  h1 { text-align: center; font-size: 1.5rem; margin-bottom: 16px; color: #f0c040; }
+  .container { max-width: 1240px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 1.45rem; margin-bottom: 14px; color: #f0c040; }
   .layout { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
   .board-section { flex: 0 0 480px; }
   .panel { flex: 1; min-width: 320px; max-width: 520px; }
 
-  /* Bao bàn cờ + overlay nhãn */
   .board-wrapper {
     position: relative; width: 480px; border-radius: 8px; overflow: hidden;
     box-shadow: 0 4px 20px rgba(0,0,0,0.5); background: #2d5943;
   }
   #board { width: 100%; }
-  #boardOverlay {
-    position: absolute; inset: 0; pointer-events: none; z-index: 10;
-  }
-
-  /* Nhãn dán nhỏ gọn trên quân cờ (~38% ô cờ) */
+  #boardOverlay { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
   .piece-badge {
-    position: absolute;
-    width: 11.5%; height: 11.5%;
-    display: flex; align-items: center; justify-content: center;
-    border-radius: 50%;
-    font-size: 0.62rem; font-weight: 800; line-height: 1;
+    position: absolute; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; font-weight: 800; line-height: 1;
     box-shadow: 0 1px 3px rgba(0,0,0,0.55);
     border: 1px solid rgba(255,255,255,0.28);
     animation: popIn 0.16s ease-out;
   }
   .piece-badge .icon { width: 68%; height: 68%; fill: #fff; }
-  .piece-badge.book { background: #b57c4a; border-color: #e6c19b; }
-  .piece-badge.best { background: #4caf50; }
-  .piece-badge.excellent { background: #2e9e5b; }
-  .piece-badge.good { background: #3b82a6; }
-  .piece-badge.inaccuracy { background: #e0a82e; color: #1a1a2e; }
-  .piece-badge.mistake { background: #e07b39; color: #1a1a2e; }
-  .piece-badge.blunder { background: #d93829; }
-  @keyframes popIn {
-    from { transform: scale(0.4); opacity: 0; }
-    to { transform: scale(1); opacity: 1; }
-  }
+  .piece-badge.brill { background: var(--brill); }
+  .piece-badge.great { background: var(--great); }
+  .piece-badge.best { background: var(--best); }
+  .piece-badge.exc { background: var(--exc); }
+  .piece-badge.good { background: var(--good); }
+  .piece-badge.book { background: var(--book); }
+  .piece-badge.forced { background: var(--forced); }
+  .piece-badge.inacc { background: var(--inacc); color: #1a1a2e; }
+  .piece-badge.mist { background: var(--mist); color: #1a1a2e; }
+  .piece-badge.miss { background: var(--miss); }
+  .piece-badge.blun { background: var(--blun); }
+  @keyframes popIn { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
   .controls { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
   .controls button {
@@ -61,8 +61,6 @@
   .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
   .controls button.primary { background: #f0c040; color: #1a1a2e; font-weight: 600; }
   .controls button.primary:hover { background: #ffd060; }
-
-  /* Nút Play giống hình */
   .btn-play {
     width: 44px; height: 34px; padding: 0 !important;
     background: #2b2b2b !important; border-radius: 10px !important;
@@ -77,14 +75,14 @@
   .input-group label { display: block; font-size: 0.85rem; color: #aaa; margin-bottom: 4px; }
   .input-group input, .input-group select, .input-group textarea {
     width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #3a3a5c;
-    background: #22223a; color: #e0e0e0; font-size: 0.9rem;
+    background: var(--panel2); color: #e0e0e0; font-size: 0.9rem;
   }
   .input-group textarea { resize: vertical; min-height: 60px; font-family: monospace; font-size: 0.8rem; }
   .row { display: flex; gap: 10px; }
   .row .input-group { flex: 1; margin-bottom: 12px; }
   .game-list {
     max-height: 200px; overflow-y: auto; margin-top: 8px; border-radius: 6px;
-    background: #22223a; padding: 6px; display: none;
+    background: var(--panel2); padding: 6px; display: none;
   }
   .game-list.visible { display: block; }
   .game-item {
@@ -98,50 +96,64 @@
   .game-meta { display: flex; flex-direction: column; gap: 2px; }
   .game-players { font-weight: 600; color: #e0e0e0; }
   .game-info { font-size: 0.72rem; color: #888; }
-  .result-badge {
-    font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 3px;
-    white-space: nowrap;
-  }
+  .result-badge { font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 3px; white-space: nowrap; }
   .res-win { background: #2a5a2a; color: #90ff90; }
   .res-loss { background: #5a2a2a; color: #ff9090; }
   .res-draw { background: #4a4a2a; color: #e0e090; }
+
   .status { font-size: 0.85rem; color: #aaa; margin-top: 8px; min-height: 1.2em; }
   .status.error { color: #e06060; }
   .status.success { color: #60c060; }
-  .move-list { max-height: 240px; overflow-y: auto; margin-top: 12px; border-radius: 6px; background: #22223a; padding: 8px; scroll-behavior: smooth; }
+  .progress { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+
+  .move-list { max-height: 260px; overflow-y: auto; margin-top: 12px; border-radius: 6px; background: var(--panel2); padding: 8px; scroll-behavior: smooth; }
   .move-row {
     display: flex; align-items: center; padding: 4px 6px; border-radius: 4px;
-    font-size: 0.85rem; cursor: pointer;
+    font-size: 0.85rem; cursor: pointer; gap: 4px;
   }
   .move-row:hover { background: #2a2a4a; }
   .move-row.current { background: #3a3a6a; }
-  .move-num { width: 32px; color: #888; }
-  .move-san { width: 60px; font-family: monospace; }
-  .move-eval { width: 50px; text-align: right; font-family: monospace; font-size: 0.78rem; }
-  .move-badge {
-    margin-left: 6px; padding: 1px 7px; border-radius: 3px;
-    font-size: 0.68rem; font-weight: 700; white-space: nowrap;
-  }
-  .badge-book { background: #b57c4a; color: #fff; }
-  .badge-best { background: #2a6a2a; color: #90ff90; }
-  .badge-excellent { background: #2a5a3a; color: #80ffa0; }
-  .badge-good { background: #2a4a5a; color: #80c0ff; }
-  .badge-inaccuracy { background: #6a5a2a; color: #ffd080; }
-  .badge-mistake { background: #6a3a2a; color: #ffa080; }
-  .badge-blunder { background: #6a2a2a; color: #ff8080; }
+  .move-num { width: 32px; color: #888; flex: none; }
+  .move-san { width: 62px; font-family: monospace; flex: none; }
+  .move-eval { width: 52px; text-align: right; font-family: monospace; font-size: 0.78rem; flex: none; }
+  .move-badge { margin-left: 4px; padding: 1px 7px; border-radius: 3px; font-size: 0.68rem; font-weight: 700; white-space: nowrap; }
+  .badge-brill { background: var(--brill); color: #fff; }
+  .badge-great { background: var(--great); color: #fff; }
+  .badge-best { background: var(--best); color: #fff; }
+  .badge-exc { background: var(--exc); color: #122; }
+  .badge-good { background: var(--good); color: #122; }
+  .badge-book { background: var(--book); color: #fff; }
+  .badge-forced { background: var(--forced); color: #fff; }
+  .badge-inacc { background: var(--inacc); color: #222; }
+  .badge-mist { background: var(--mist); color: #fff; }
+  .badge-miss { background: var(--miss); color: #fff; }
+  .badge-blun { background: var(--blun); color: #fff; }
+
   .summary {
-    margin-top: 10px; padding: 8px; border-radius: 6px; background: #22223a;
-    display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.72rem;
+    margin-top: 10px; padding: 8px; border-radius: 6px; background: var(--panel2);
+    display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.75rem;
   }
   .summary span { padding: 2px 6px; border-radius: 3px; background: #2a2a4a; }
-  .eval-bar-container { height: 20px; background: #22223a; border-radius: 10px; overflow: hidden; margin-top: 8px; position: relative; }
+
+  .eval-bar-container { height: 20px; background: var(--panel2); border-radius: 10px; overflow: hidden; margin-top: 8px; position: relative; }
   .eval-bar-fill { height: 100%; background: linear-gradient(90deg, #e0e0e0, #f0c040); transition: width 0.3s; }
   .eval-bar-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 0.75rem; font-weight: 600; color: #1a1a2e; }
-  .eval-graph { margin-top: 12px; border-radius: 6px; background: #22223a; padding: 8px; }
+  .eval-graph { margin-top: 12px; border-radius: 6px; background: var(--panel2); padding: 8px; }
   .eval-graph canvas { width: 100%; height: 80px; display: block; }
   .engine-status { font-size: 0.8rem; color: #888; margin-top: 8px; }
   .engine-status.active { color: #60c060; }
   .engine-status.fallback { color: #f0c040; }
+
+  .verdict {
+    margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--panel2);
+    font-size: 0.85rem; line-height: 1.45;
+  }
+  .verdict .vtitle { font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+  .verdict .vline { font-family: monospace; font-size: 0.78rem; color: #cfd3da; margin-top: 4px; word-break: break-word; }
+
+  .opening-line { font-size: 0.8rem; color: var(--muted); margin-top: 8px; min-height: 1.2em; }
+
   @media (max-width: 1020px) {
     .board-section { flex: 0 0 100%; }
     .board-wrapper { width: 100%; max-width: 480px; margin: 0 auto; }
@@ -150,7 +162,7 @@
 </head>
 <body>
 <div class="container">
-  <h1>♟ Phân tích ván đấu Chess.com</h1>
+  <h1>♟ Phân tích ván đấu Chess.com · 2-Pass Stockfish + Openings</h1>
   <div class="layout">
     <div class="board-section">
       <div class="board-wrapper">
@@ -173,8 +185,10 @@
       <div class="eval-graph">
         <canvas id="evalCanvas" width="480" height="80"></canvas>
       </div>
+      <div class="opening-line" id="openingLine"></div>
       <div class="summary" id="summary"></div>
     </div>
+
     <div class="panel">
       <div class="row">
         <div class="input-group">
@@ -190,16 +204,30 @@
         <button id="btnFetch" class="primary">📥 Tìm ván gần nhất</button>
       </div>
       <div class="game-list" id="gameList"></div>
+
       <div class="input-group" style="margin-top: 12px;">
         <label>Hoặc dán PGN trực tiếp</label>
         <textarea id="pgnInput" placeholder="[Event &quot;...&quot;]&#10;1. e4 e5 2. Nf3 ..."></textarea>
       </div>
-      <div class="controls" style="margin-bottom: 12px;">
+      <div class="controls" style="margin-bottom: 8px;">
         <button id="btnLoadPgn">📂 Tải PGN</button>
-        <button id="btnAnalyze" class="primary">🔍 Phân tích</button>
+        <button id="btnAnalyze" class="primary">🔍 Phân tích (2-pass)</button>
       </div>
+      <div class="row">
+        <div class="input-group" style="flex: 1;">
+          <label>Độ sâu phân tích</label>
+          <select id="depthMode">
+            <option value="quick">Quick (d10 / d0)</option>
+            <option value="standard" selected>Standard (d10 / d16)</option>
+            <option value="deep">Deep (d12 / d20)</option>
+          </select>
+        </div>
+      </div>
+
       <div class="status" id="status"></div>
       <div class="engine-status" id="engineStatus">Engine: Đang kiểm tra...</div>
+      <div class="progress" id="progressWrap" style="display:none"><div id="progressBar"></div></div>
+      <div class="verdict" id="verdict"></div>
       <div class="move-list" id="moveList">
         <div style="color: #666; text-align: center; padding: 20px;">Chưa có ván đấu</div>
       </div>
@@ -214,6 +242,7 @@
 (function() {
   'use strict';
 
+  // ========== STATE ==========
   let game = new Chess();
   let board = null;
   let moveHistory = [];
@@ -222,74 +251,279 @@
   let engineReady = false;
   let stockfish = null;
   let useFallback = false;
-  let openingName = null;
   let fetchedGames = [];
   let autoPlayTimer = null;
   let isAutoPlaying = false;
+  let openingName = null;
 
-  const BADGE_ICONS = {
-    book: `<svg class="icon" viewBox="0 0 24 24"><path d="M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z"/></svg>`,
-    best: '★',
-    excellent: '!',
-    good: '✓',
-    inaccuracy: '?!',
-    mistake: '?',
-    blunder: '??'
+  // Openings database
+  let OPENINGS = { names: [], map: {} };
+  let openingsReady = false;
+
+  // ========== LABELS & COLORS ==========
+  const CLS = {
+    brill:  { label: 'Brilliant',  sym: '!!' },
+    great:  { label: 'Great',      sym: '!'  },
+    best:   { label: 'Best',       sym: '★'  },
+    exc:    { label: 'Excellent',  sym: '!'  },
+    good:   { label: 'Good',       sym: '✓'  },
+    book:   { label: 'Book',       sym: '📖' },
+    forced: { label: 'Forced',     sym: '→'  },
+    inacc:  { label: 'Inaccuracy', sym: '?!' },
+    mist:   { label: 'Mistake',    sym: '?'  },
+    miss:   { label: 'Miss',       sym: '✕'  },
+    blun:   { label: 'Blunder',    sym: '??' }
   };
+  const BAD = new Set(['inacc', 'mist', 'miss', 'blun']);
+  const BIG_BAD = new Set(['mist', 'miss', 'blun']);
 
-  board = Chessboard('board', {
-    position: 'start',
-    draggable: false,
-    pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
-  });
+  // ========== MATH / EVAL UTILS ==========
+  const MATE_CP = 10000;
+  const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  const PNAME = { p: 'tốt', n: 'mã', b: 'tượng', r: 'xe', q: 'hậu', k: 'vua' };
 
-  window.addEventListener('resize', () => {
-    board.resize();
-    updateBoardOverlay();
-  });
+  function winPct(cp) {
+    return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+  }
+  function toCp(s) {
+    if (!s) return 0;
+    if (s.mate != null) return s.mate > 0 ? MATE_CP - s.mate * 10 : s.mate < 0 ? -MATE_CP - s.mate * 10 : 0;
+    return s.cp || 0;
+  }
+  function wpOf(ev) {
+    if (!ev) return 50;
+    if (ev.mate === 0 && ev.winner) return ev.winner === 'w' ? 100 : 0;
+    return winPct(ev.wcp != null ? ev.wcp : toCp(ev));
+  }
+  function fmtScore(s) {
+    if (!s) return '…';
+    if (s.mate != null) {
+      if (s.mate === 0) return s.winner ? (s.winner === 'w' ? '1-0' : '0-1') : '½';
+      return (s.mate > 0 ? '+' : '-') + 'M' + Math.abs(s.mate);
+    }
+    const v = (s.cp || 0) / 100;
+    return (v > 0 ? '+' : '') + v.toFixed(2);
+  }
+  const epd = f => f.split(' ').slice(0, 4).join(' ');
+  const fnv = s => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(36);
+  };
+  function material(fen) {
+    const b = fen.split(' ')[0];
+    let w = 0, k = 0;
+    for (const ch of b) {
+      const l = ch.toLowerCase();
+      if (VAL[l] != null) {
+        if (ch === l) k += VAL[l]; else w += VAL[l];
+      }
+    }
+    return { w, b: k };
+  }
+  const uciOf = m => m.from + m.to + (m.promotion || '');
+  function pieceCount(fen) {
+    const b = fen.split(' ')[0];
+    let n = 0;
+    for (const ch of b) if ('nbrqNBRQ'.includes(ch)) n++;
+    return n;
+  }
 
-  // ========== STOCKFISH ==========
-  function initEngine() {
-    const statusEl = document.getElementById('engineStatus');
+  // ========== OPENINGS DATABASE ==========
+  async function loadOpenings() {
     try {
-      stockfish = new Worker('https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js');
-      stockfish.postMessage('uci');
-      const timeout = setTimeout(() => {
-        if (!engineReady) {
-          statusEl.textContent = 'Engine: Stockfish không phản hồi → dùng fallback';
-          statusEl.className = 'engine-status fallback';
-          useFallback = true; stockfish = null;
+      const res = await fetch('./op.json');
+      if (res.ok) {
+        const j = await res.json();
+        if (j && Array.isArray(j.names)) {
+          OPENINGS.names = j.names;
+          OPENINGS.map = j.map || {};
+          openingsReady = true;
+          console.log('[Openings] Loaded names:', OPENINGS.names.length, 'map entries:', Object.keys(OPENINGS.map).length);
+          return;
         }
-      }, 3000);
-      stockfish.addEventListener('message', function(e) {
-        const line = e.data;
-        if (typeof line === 'string' && line.includes('uciok')) {
-          clearTimeout(timeout);
-          engineReady = true; useFallback = false;
-          statusEl.textContent = 'Engine: Stockfish WASM sẵn sàng';
-          statusEl.className = 'engine-status active';
-          stockfish.postMessage('setoption name Threads value 1');
-          stockfish.postMessage('setoption name Hash value 32');
-        }
-      });
-      stockfish.addEventListener('error', function() {
-        clearTimeout(timeout);
-        statusEl.textContent = 'Engine: Không tải được Stockfish → dùng fallback';
-        statusEl.className = 'engine-status fallback';
-        useFallback = true; stockfish = null;
-      });
+      }
     } catch (err) {
-      statusEl.textContent = 'Engine: Lỗi khởi tạo → dùng fallback';
-      statusEl.className = 'engine-status fallback';
-      useFallback = true; stockfish = null;
+      console.warn('[Openings] Không tải được op.json, dùng chế độ không có DB:', err.message);
+    }
+    // Try common alternative names
+    for (const alt of ['./openings.json', './opening.json']) {
+      try {
+        const res = await fetch(alt);
+        if (res.ok) {
+          const j = await res.json();
+          if (j && Array.isArray(j.names)) {
+            OPENINGS.names = j.names;
+            OPENINGS.map = j.map || {};
+            openingsReady = true;
+            console.log('[Openings] Loaded from', alt, 'names:', OPENINGS.names.length);
+            return;
+          }
+        }
+      } catch (e) { /* ignore */ }
+    }
+    console.warn('[Openings] Không có file openings. Sẽ dùng heuristic book 10 ply đầu.');
+    openingsReady = true;
+  }
+
+  function bookLookup(fen) {
+    if (!openingsReady || !OPENINGS.names.length) return undefined;
+    const key = fnv(epd(fen));
+    const v = OPENINGS.map[key];
+    if (v === undefined) return undefined;
+    return v >= 0 ? OPENINGS.names[v] : null;
+  }
+
+  const stripEco = n => String(n || '').replace(/^[A-E]\d\d\s+/, '');
+  const familyOf = n => stripEco(n).split(':')[0].trim();
+
+  function markBook() {
+    let inBook = true, name = null;
+    moveHistory.forEach(m => { m.isBook = false; m.openingName = null; });
+    for (let i = 0; i < moveHistory.length; i++) {
+      const mv = moveHistory[i];
+      if (mv.fen) {
+        const v = bookLookup(mv.fen);
+        if (v === undefined) inBook = false;
+        if (inBook && v !== undefined) mv.isBook = true;
+        if (v) name = v;
+        mv.openingName = name;
+      }
+    }
+    // Fallback heuristic nếu không có DB
+    if (!OPENINGS.names.length) {
+      for (let i = 0; i < Math.min(moveHistory.length, 10); i++) {
+        moveHistory[i].isBook = true;
+      }
     }
   }
 
-  // ========== ĐÁNH GIÁ ==========
-  function cpToWinProb(cp) {
-    return 1 / (1 + Math.exp(-0.00368208 * cp));
+  // ========== ENGINE (Stockfish) ==========
+  function initEngine() {
+    const statusEl = document.getElementById('engineStatus');
+    const paths = [
+      './stockfish-19-lite-single.js',
+      './stockfish.js',
+      'https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js'
+    ];
+    let idx = 0;
+
+    function tryNext() {
+      if (idx >= paths.length) {
+        statusEl.textContent = 'Engine: Không tải được Stockfish → dùng fallback';
+        statusEl.className = 'engine-status fallback';
+        useFallback = true;
+        return;
+      }
+      const path = paths[idx++];
+      try {
+        stockfish = new Worker(path);
+      } catch (err) {
+        tryNext();
+        return;
+      }
+      let settled = false;
+      const timeout = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          try { stockfish.terminate(); } catch (e) {}
+          stockfish = null;
+          tryNext();
+        }
+      }, 3500);
+
+      stockfish.addEventListener('message', function onMsg(e) {
+        const line = e.data;
+        if (typeof line === 'string' && line.includes('uciok')) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeout);
+          stockfish.removeEventListener('message', onMsg);
+          engineReady = true;
+          useFallback = false;
+          statusEl.textContent = 'Engine: Stockfish WASM sẵn sàng (' + path + ')';
+          statusEl.className = 'engine-status active';
+          stockfish.postMessage('setoption name Threads value 1');
+          stockfish.postMessage('setoption name Hash value 32');
+          stockfish.addEventListener('message', handleEngineMessage);
+        }
+      });
+      stockfish.addEventListener('error', function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        try { stockfish.terminate(); } catch (e) {}
+        stockfish = null;
+        tryNext();
+      });
+      stockfish.postMessage('uci');
+    }
+    tryNext();
   }
 
+  // Engine message handler for single-shot analyzePosition
+  let pendingResolve = null;
+  let pendingLines = [];
+  let pendingBest = null;
+
+  function handleEngineMessage(e) {
+    const line = e.data;
+    if (typeof line !== 'string') return;
+    if (line.startsWith('info ') && line.includes(' pv ') && line.includes(' score ') && !/ (lower|upper)bound/.test(line)) {
+      const k = +(line.match(/ multipv (\d+)/)?.[1] || 1);
+      const m = line.match(/ score (cp|mate) (-?\d+)/);
+      if (!m) return;
+      pendingLines[k - 1] = {
+        [m[1]]: +m[2],
+        pv: line.split(' pv ')[1].trim().split(/\s+/),
+        depth: +(line.match(/ depth (\d+)/)?.[1] || 0)
+      };
+    } else if (line.startsWith('bestmove')) {
+      const bm = line.split(/\s+/)[1];
+      pendingBest = bm && bm !== '(none)' ? bm : null;
+      if (pendingResolve) {
+        const res = pendingResolve;
+        pendingResolve = null;
+        res({ lines: pendingLines.filter(Boolean), best: pendingBest });
+        pendingLines = [];
+        pendingBest = null;
+      }
+    }
+  }
+
+  function analyzePosition(fen, depth, mpv) {
+    mpv = mpv || 2;
+    return new Promise((resolve) => {
+      if (useFallback || !stockfish || !engineReady) {
+        const cp = fallbackEval(fen);
+        resolve({ lines: [{ cp: cp, pv: [], depth: 0 }], best: null });
+        return;
+      }
+      pendingLines = [];
+      pendingBest = null;
+      pendingResolve = (res) => {
+        const turn = fen.split(' ')[1];
+        const converted = res.lines.map(l => {
+          const o = { ...l };
+          if (turn === 'b') {
+            if (o.cp != null) o.cp = -o.cp;
+            if (o.mate != null) o.mate = -o.mate;
+          }
+          o.wcp = toCp(o);
+          return o;
+        });
+        resolve({ lines: converted, best: res.best });
+      };
+      stockfish.postMessage('setoption name MultiPV value ' + mpv);
+      stockfish.postMessage('position fen ' + fen);
+      stockfish.postMessage('go depth ' + depth);
+    });
+  }
+
+  // Fallback eval khi không có engine
   function fallbackEval(fen) {
     const g = new Chess(fen);
     const b = g.board();
@@ -301,81 +535,389 @@
         if (p) score += (p.color === 'w' ? 1 : -1) * val[p.type];
       }
     score += (g.turn() === 'w' ? 1 : -1) * g.moves().length * 2;
-    const center = [
-      [0,0,0,0,0,0,0,0],[0,10,10,10,10,10,10,0],
-      [0,10,20,20,20,20,10,0],[0,10,20,30,30,20,10,0],
-      [0,10,20,30,30,20,10,0],[0,10,20,20,20,20,10,0],
-      [0,10,10,10,10,10,10,0],[0,0,0,0,0,0,0,0]
-    ];
-    for (let r = 0; r < 8; r++)
-      for (let c = 0; c < 8; c++) {
-        const p = b[r][c];
-        if (p && p.type !== 'k' && p.type !== 'p')
-          score += (p.color === 'w' ? 1 : -1) * center[r][c];
-      }
     return Math.round(score);
   }
 
-  function analyzePosition(fen, depth) {
-    return new Promise((resolve) => {
-      if (useFallback || !stockfish) {
-        resolve({ cp: fallbackEval(fen), bestMove: null });
-        return;
+  // ========== 2-PASS ANALYSIS ==========
+  const DEPTHS = { quick: [10, 0], standard: [10, 16], deep: [12, 20] };
+
+  function storeEval(i, r) {
+    const pos = moveHistory[i];
+    const turn = pos.fen.split(' ')[1];
+    if (pos.over) {
+      moveHistory[i].evalObj = pos.mate
+        ? { mate: 0, winner: turn === 'w' ? 'b' : 'w', wcp: turn === 'w' ? -MATE_CP : MATE_CP, pv: [], best: null }
+        : { cp: 0, wcp: 0, pv: [], best: null };
+      return;
+    }
+    if (!r) return;
+    const l0 = r.lines[0] ? r.lines[0] : { cp: 0, wcp: 0, pv: [] };
+    const ev = { ...l0, best: r.best || l0.pv?.[0] || null };
+    if (r.lines[1]) ev.second = r.lines[1];
+    moveHistory[i].evalObj = ev;
+  }
+
+  // ---- LINE MATERIAL SWING (for Brilliant detection) ----
+  function lineMaterialSwing(fen, uciList, mover, plies) {
+    const c = new Chess(fen);
+    const m0 = material(fen);
+    const base = mover === 'w' ? m0.w - m0.b : m0.b - m0.w;
+    let min = 0, end = 0;
+    const lost = [];
+    let lastCap = false;
+    for (let k = 0; k < uciList.length && (k < plies || (lastCap && k < plies + 4)); k++) {
+      const u = uciList[k];
+      const mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+      if (!mv) break;
+      lastCap = !!mv.captured;
+      if (mv.captured && mv.color !== mover) lost.push({ type: mv.captured, sq: mv.to });
+      const m = material(c.fen());
+      end = (mover === 'w' ? m.w - m.b : m.b - m.w) - base;
+      if (mv.color !== mover) min = Math.min(min, end);
+    }
+    return { min, end, lost };
+  }
+
+  // ---- CLASSIFY MOVE ----
+  function classify(i) {
+    const before = moveHistory[i - 1]?.evalObj;
+    const after = moveHistory[i]?.evalObj;
+    if (!before || !after) return null;
+    const pos = moveHistory[i], prevPos = moveHistory[i - 1], mv = pos;
+    const mover = pos.color;
+    const sign = mover === 'w' ? 1 : -1;
+
+    const wpB = mover === 'w' ? wpOf(before) : 100 - wpOf(before);
+    const wpA = mover === 'w' ? wpOf(after) : 100 - wpOf(after);
+    const drop = Math.max(0, wpB - wpA);
+    const uci = mv.from + mv.to + (mv.promotion || '');
+
+    let k, cand = false;
+
+    if (mv.isBook) k = 'book';
+    else if (pos.legalCount === 1) k = 'forced';
+    else if (before.best && uci === before.best) k = 'best';
+    else if (drop < 2) k = 'exc';
+    else if (drop < 5) k = 'good';
+    else if (drop < 10) k = 'inacc';
+    else if (drop < 20) k = 'mist';
+    else k = 'blun';
+
+    // Exceptions: still totally winning or lost
+    if ((k === 'blun' || k === 'mist') && wpA > 90) k = 'inacc';
+    if ((k === 'blun' || k === 'mist') && wpB < 8) k = 'inacc';
+
+    // Brilliant: a real sacrifice engine approves
+    const replyCaptures = (() => {
+      const u = after.pv?.[0];
+      if (!u) return false;
+      const c2 = new Chess(pos.fen);
+      const r = c2.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+      return !!r?.captured;
+    })();
+    const matesAfter = after.mate != null && after.mate * sign > 0;
+    if ((k === 'best' || k === 'exc') && wpA >= 45 && (wpB < 97 || matesAfter) && replyCaptures) {
+      const prevMat = material(prevPos.fen);
+      const sw = lineMaterialSwing(pos.fen, after.pv || [], mover, 5);
+      const netGainNow = (() => {
+        const m = material(pos.fen);
+        return (mover === 'w' ? m.w - m.b : m.b - m.w) - (mover === 'w' ? prevMat.w - prevMat.b : prevMat.b - prevMat.w);
+      })();
+      if (netGainNow + sw.min <= -2 && netGainNow + sw.end <= -1 && !mv.promotion) k = 'brill';
+    }
+
+    // Great: the only good move
+    if (k === 'best' && before.second && wpB < 97) {
+      const wpSecond = mover === 'w' ? wpOf(before.second) : 100 - wpOf(before.second);
+      const prevMove = prevPos;
+      const recapture = prevMove && prevMove.captured && mv.captured && prevMove.to === mv.to;
+      const wasInCheck = new Chess(prevPos.fen).in_check();
+      if (wpB - wpSecond >= 15 && wpSecond < 50 && wpB >= 40 && !mv.captured && !wasInCheck && !recapture) k = 'great';
+      else if (wpB - wpSecond >= 8) cand = true;
+    }
+
+    // Miss: failed to punish opponent's mistake
+    const pc = moveHistory[i - 1]?.cls;
+    if (BAD.has(k) && k !== 'inacc' && pc && (pc.k === 'mist' || pc.k === 'blun')) {
+      const wpBeforeTheirError = 100 - pc.wpB;
+      if (wpA >= wpBeforeTheirError - 5) k = 'miss';
+    }
+    if (k === 'inacc' && pc && (pc.k === 'mist' || pc.k === 'blun') && drop >= 8) k = 'miss';
+
+    const acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
+
+    return { k, drop, acc, mover, wpB, wpA, cand };
+  }
+
+  // ---- ACCURACY (Lichess style) ----
+  function gameAccuracy() {
+    const N = moveHistory.length + 1;
+    const res = { w: null, b: null };
+    if (moveHistory.some(m => !m.evalObj)) {
+      for (const c of ['w', 'b']) {
+        const a = moveHistory.filter(m => m.cls && m.cls.mover === c).map(m => m.cls.acc);
+        res[c] = a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
       }
-      let bestEval = null, bestMove = null, resolved = false;
-      const handler = function(e) {
-        const line = e.data;
-        if (typeof line !== 'string') return;
-        const cpMatch = line.match(/score cp (-?\d+)/);
-        const mateMatch = line.match(/score mate (-?\d+)/);
-        const pvMatch = line.match(/ pv (\S+)/);
-        if (cpMatch) bestEval = parseInt(cpMatch[1]);
-        else if (mateMatch) {
-          const m = parseInt(mateMatch[1]);
-          bestEval = m > 0 ? 10000 - m * 100 : -10000 - m * 100;
+      return res;
+    }
+    const wps = [50, ...moveHistory.map(m => m.evalObj ? wpOf(m.evalObj) : 50)];
+    const moves = N - 1;
+    const ws = Math.max(2, Math.min(8, Math.floor(moves / 10)));
+    const windows = [];
+    for (let k = 0; k < ws - 2; k++) windows.push(wps.slice(0, ws));
+    for (let k = 0; k + ws <= wps.length; k++) windows.push(wps.slice(k, k + ws));
+    const sd = a => {
+      const m = a.reduce((s, x) => s + x, 0) / a.length;
+      return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / a.length);
+    };
+    const weights = windows.map(w => Math.max(0.5, Math.min(12, sd(w))));
+    for (const c of ['w', 'b']) {
+      let sw = 0, swa = 0, hn = 0, hd = 0;
+      for (let i = 1; i < N; i++) {
+        const cl = moveHistory[i - 1]?.cls;
+        if (!cl || cl.mover !== c) continue;
+        const w = weights[i - 1] ?? 1;
+        sw += w; swa += w * cl.acc; hn++; hd += 1 / Math.max(cl.acc, 1);
+      }
+      res[c] = hn ? ((swa / sw) + (hn / hd)) / 2 : null;
+    }
+    return res;
+  }
+
+  // ========== 2-PASS ANALYZE ==========
+  async function analyzeGame2Pass() {
+    if (moveHistory.length === 0) {
+      setStatus('Chưa có ván đấu để phân tích', 'error');
+      return;
+    }
+    if (isAnalyzing) return;
+    stopAutoPlay();
+    isAnalyzing = true;
+    document.getElementById('btnAnalyze').disabled = true;
+    const statusEl = document.getElementById('status');
+    const progWrap = document.getElementById('progressWrap');
+    const progBar = document.getElementById('progressBar');
+    progWrap.style.display = 'block';
+    progBar.style.width = '0%';
+
+    const [d1, d2] = DEPTHS[document.getElementById('depthMode').value] || [10, 16];
+
+    try {
+      // Reset evals & cls
+      moveHistory.forEach(m => { m.evalObj = null; m.cls = null; });
+
+      // Start position eval
+      const startFen = new Chess().fen();
+      const startR = await analyzePosition(startFen, d1, 2);
+      const startEval = startR.lines[0] ? { ...startR.lines[0], best: startR.best } : { cp: 0, pv: [] };
+      // fake move object? We'll store separate
+      // Use array for evalObj at index 0:
+      const evalAt = [];
+      evalAt[0] = startEval;
+
+      // ---- PASS 1: every position ----
+      const N = moveHistory.length;
+      for (let i = 0; i < N; i++) {
+        const pos = moveHistory[i];
+        if (pos.over) {
+          const turn = pos.fen.split(' ')[1];
+          pos.evalObj = pos.mate
+            ? { mate: 0, winner: turn === 'w' ? 'b' : 'w', wcp: turn === 'w' ? -MATE_CP : MATE_CP, pv: [], best: null }
+            : { cp: 0, wcp: 0, pv: [], best: null };
+        } else {
+          const r = await analyzePosition(pos.fen, d1, 2);
+          storeEval(i, r);
         }
-        if (pvMatch) bestMove = pvMatch[1];
-        if (line.includes('bestmove')) {
-          if (!resolved) {
-            resolved = true;
-            stockfish.removeEventListener('message', handler);
-            resolve({ cp: bestEval || 0, bestMove: bestMove });
+        const done = i + 1;
+        const pct = (d2 ? 60 : 100) * done / N;
+        progBar.style.width = pct + '%';
+        statusEl.textContent = `Tầng 1/2: ${done}/${N} (depth ${d1})`;
+        statusEl.className = 'status';
+        await new Promise(r => setTimeout(r, 5));
+      }
+
+      // First classification pass
+      for (let i = 0; i < N; i++) {
+        moveHistory[i].cls = classify(i + 1); // because moveHistory index 0 = move 1
+      }
+      // Fix: classify needs index-based eval access.
+      // Actually classify(i) uses moveHistory[i-1] and moveHistory[i]. But moveHistory[0] = first move; its before = startEval.
+      // Let's do properly:
+      for (let i = 0; i < N; i++) {
+        // before = i===0 ? startEval : moveHistory[i-1].evalObj
+        const before = i === 0 ? startEval : moveHistory[i - 1].evalObj;
+        const after = moveHistory[i].evalObj;
+        if (!before || !after) { moveHistory[i].cls = null; continue; }
+        const mv = moveHistory[i];
+        const mover = mv.color;
+        const sign = mover === 'w' ? 1 : -1;
+        const wpB = mover === 'w' ? wpOf(before) : 100 - wpOf(before);
+        const wpA = mover === 'w' ? wpOf(after) : 100 - wpOf(after);
+        const drop = Math.max(0, wpB - wpA);
+        const uci = mv.from + mv.to + (mv.promotion || '');
+
+        let k, cand = false;
+        if (mv.isBook) k = 'book';
+        else if (mv.legalCount === 1) k = 'forced';
+        else if (before.best && uci === before.best) k = 'best';
+        else if (drop < 2) k = 'exc';
+        else if (drop < 5) k = 'good';
+        else if (drop < 10) k = 'inacc';
+        else if (drop < 20) k = 'mist';
+        else k = 'blun';
+
+        if ((k === 'blun' || k === 'mist') && wpA > 90) k = 'inacc';
+        if ((k === 'blun' || k === 'mist') && wpB < 8) k = 'inacc';
+
+        const replyCaptures = (() => {
+          const u = after.pv?.[0];
+          if (!u) return false;
+          const c2 = new Chess(mv.fen);
+          const r = c2.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+          return !!r?.captured;
+        })();
+        const matesAfter = after.mate != null && after.mate * sign > 0;
+        if ((k === 'best' || k === 'exc') && wpA >= 45 && (wpB < 97 || matesAfter) && replyCaptures) {
+          const prevFen = i === 0 ? new Chess().fen() : moveHistory[i - 1].fen;
+          const prevMat = material(prevFen);
+          const sw = lineMaterialSwing(mv.fen, after.pv || [], mover, 5);
+          const netGainNow = (() => {
+            const m = material(mv.fen);
+            return (mover === 'w' ? m.w - m.b : m.b - m.w) - (mover === 'w' ? prevMat.w - prevMat.b : prevMat.b - prevMat.w);
+          })();
+          if (netGainNow + sw.min <= -2 && netGainNow + sw.end <= -1 && !mv.promotion) k = 'brill';
+        }
+
+        if (k === 'best' && before.second && wpB < 97) {
+          const wpSecond = mover === 'w' ? wpOf(before.second) : 100 - wpOf(before.second);
+          const prevMove = i > 0 ? moveHistory[i - 1] : null;
+          const recapture = prevMove && prevMove.captured && mv.captured && prevMove.to === mv.to;
+          const prevFen = i === 0 ? new Chess().fen() : moveHistory[i - 1].fen;
+          const wasInCheck = new Chess(prevFen).in_check();
+          if (wpB - wpSecond >= 15 && wpSecond < 50 && wpB >= 40 && !mv.captured && !wasInCheck && !recapture) k = 'great';
+          else if (wpB - wpSecond >= 8) cand = true;
+        }
+
+        const pc = i > 0 ? moveHistory[i - 1].cls : null;
+        if (BAD.has(k) && k !== 'inacc' && pc && (pc.k === 'mist' || pc.k === 'blun')) {
+          const wpBeforeTheirError = 100 - pc.wpB;
+          if (wpA >= wpBeforeTheirError - 5) k = 'miss';
+        }
+        if (k === 'inacc' && pc && (pc.k === 'mist' || pc.k === 'blun') && drop >= 8) k = 'miss';
+
+        const acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
+        moveHistory[i].cls = { k, drop, acc, mover, wpB, wpA, cand };
+      }
+
+      // ---- PASS 2: deeper on critical positions ----
+      if (d2) {
+        const crit = new Set();
+        for (let i = 0; i < N; i++) {
+          const c = moveHistory[i].cls;
+          if (!c || c.k === 'book' || c.k === 'forced') continue;
+          if (c.drop >= 2 || c.cand || c.k === 'great' || c.k === 'brill') {
+            if (i > 0 && !moveHistory[i - 1].over) crit.add(i - 1);
+            if (!moveHistory[i].over) crit.add(i);
           }
         }
-      };
-      stockfish.addEventListener('message', handler);
-      stockfish.postMessage('position fen ' + fen);
-      stockfish.postMessage('go depth ' + depth);
-      setTimeout(() => {
-        if (!resolved) {
-          resolved = true;
-          stockfish.removeEventListener('message', handler);
-          resolve({ cp: bestEval || fallbackEval(fen), bestMove: bestMove });
+        const list = [...crit].sort((a, b) => a - b);
+        let d = 0;
+        for (const i of list) {
+          const pos = moveHistory[i];
+          const r = await analyzePosition(pos.fen, d2, 2);
+          storeEval(i, r);
+          d++;
+          const pct = 60 + 40 * d / list.length;
+          progBar.style.width = pct + '%';
+          statusEl.textContent = `Tầng 2/2: ${d}/${list.length} (depth ${d2})`;
+          await new Promise(r => setTimeout(r, 5));
         }
-      }, 5000);
-    });
+        // Re-classify after pass 2
+        for (let i = 0; i < N; i++) {
+          const before = i === 0 ? startEval : moveHistory[i - 1].evalObj;
+          const after = moveHistory[i].evalObj;
+          if (!before || !after) continue;
+          const mv = moveHistory[i];
+          const mover = mv.color;
+          const sign = mover === 'w' ? 1 : -1;
+          const wpB = mover === 'w' ? wpOf(before) : 100 - wpOf(before);
+          const wpA = mover === 'w' ? wpOf(after) : 100 - wpOf(after);
+          const drop = Math.max(0, wpB - wpA);
+          const uci = mv.from + mv.to + (mv.promotion || '');
+
+          let k, cand = false;
+          if (mv.isBook) k = 'book';
+          else if (mv.legalCount === 1) k = 'forced';
+          else if (before.best && uci === before.best) k = 'best';
+          else if (drop < 2) k = 'exc';
+          else if (drop < 5) k = 'good';
+          else if (drop < 10) k = 'inacc';
+          else if (drop < 20) k = 'mist';
+          else k = 'blun';
+
+          if ((k === 'blun' || k === 'mist') && wpA > 90) k = 'inacc';
+          if ((k === 'blun' || k === 'mist') && wpB < 8) k = 'inacc';
+
+          const replyCaptures = (() => {
+            const u = after.pv?.[0];
+            if (!u) return false;
+            const c2 = new Chess(mv.fen);
+            const r = c2.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+            return !!r?.captured;
+          })();
+          const matesAfter = after.mate != null && after.mate * sign > 0;
+          if ((k === 'best' || k === 'exc') && wpA >= 45 && (wpB < 97 || matesAfter) && replyCaptures) {
+            const prevFen = i === 0 ? new Chess().fen() : moveHistory[i - 1].fen;
+            const prevMat = material(prevFen);
+            const sw = lineMaterialSwing(mv.fen, after.pv || [], mover, 5);
+            const netGainNow = (() => {
+              const m = material(mv.fen);
+              return (mover === 'w' ? m.w - m.b : m.b - m.w) - (mover === 'w' ? prevMat.w - prevMat.b : prevMat.b - prevMat.w);
+            })();
+            if (netGainNow + sw.min <= -2 && netGainNow + sw.end <= -1 && !mv.promotion) k = 'brill';
+          }
+
+          if (k === 'best' && before.second && wpB < 97) {
+            const wpSecond = mover === 'w' ? wpOf(before.second) : 100 - wpOf(before.second);
+            const prevMove = i > 0 ? moveHistory[i - 1] : null;
+            const recapture = prevMove && prevMove.captured && mv.captured && prevMove.to === mv.to;
+            const prevFen = i === 0 ? new Chess().fen() : moveHistory[i - 1].fen;
+            const wasInCheck = new Chess(prevFen).in_check();
+            if (wpB - wpSecond >= 15 && wpSecond < 50 && wpB >= 40 && !mv.captured && !wasInCheck && !recapture) k = 'great';
+            else if (wpB - wpSecond >= 8) cand = true;
+          }
+
+          const pc = i > 0 ? moveHistory[i - 1].cls : null;
+          if (BAD.has(k) && k !== 'inacc' && pc && (pc.k === 'mist' || pc.k === 'blun')) {
+            const wpBeforeTheirError = 100 - pc.wpB;
+            if (wpA >= wpBeforeTheirError - 5) k = 'miss';
+          }
+          if (k === 'inacc' && pc && (pc.k === 'mist' || pc.k === 'blun') && drop >= 8) k = 'miss';
+
+          const acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
+          moveHistory[i].cls = { k, drop, acc, mover, wpB, wpA, cand };
+        }
+      }
+
+      setStatus('Phân tích 2 tầng hoàn tất', 'success');
+      progBar.style.width = '100%';
+      setTimeout(() => { progWrap.style.display = 'none'; }, 1200);
+      renderAll();
+      renderMoveList(true);
+      renderSummary();
+      renderVerdict();
+      updateEvalBar(currentIndex >= 0 ? moveHistory[currentIndex].evalObj : null);
+      drawEvalGraph();
+      updateBoardOverlay();
+    } catch (err) {
+      setStatus('Lỗi phân tích: ' + err.message, 'error');
+    } finally {
+      isAnalyzing = false;
+      document.getElementById('btnAnalyze').disabled = false;
+    }
   }
 
-  function isBookMove(index, move) {
-    if (openingName && openingName !== 'Unknown' && index < 12) return true;
-    if (index < 10) return true;
-    return false;
-  }
-
-  function classifyMove(evalBefore, evalAfter, isBest, isBook) {
-    if (isBook) return { label: 'Book', cls: 'book' };
-    const wpBefore = cpToWinProb(evalBefore);
-    const wpAfter = cpToWinProb(evalAfter);
-    const loss = Math.max(0, wpBefore - wpAfter);
-    if (isBest && loss < 0.02) return { label: 'Best', cls: 'best' };
-    if (loss < 0.02) return { label: 'Excellent', cls: 'excellent' };
-    if (loss < 0.05) return { label: 'Good', cls: 'good' };
-    if (loss < 0.10) return { label: 'Inaccuracy', cls: 'inaccuracy' };
-    if (loss < 0.20) return { label: 'Mistake', cls: 'mistake' };
-    return { label: 'Blunder', cls: 'blunder' };
-  }
-
-  // ========== TẢI PGN ==========
+  // ========== MOVE LOADING ==========
   function loadPgn(pgn) {
     stopAutoPlay();
     try {
@@ -388,32 +930,51 @@
       game = tempGame;
       moveHistory = [];
       currentIndex = -1;
+
       const openingMatch = pgn.match(/\[ECO "([^"]+)"\]/);
       const openingNameMatch = pgn.match(/\[Opening "([^"]+)"\]/);
-      openingName = openingNameMatch ? openingNameMatch[1] :
-                    (openingMatch ? openingMatch[1] : null);
+      openingName = openingNameMatch ? openingNameMatch[1] : (openingMatch ? openingMatch[1] : null);
 
       const tempGame2 = new Chess();
       const moves = game.history({ verbose: true });
       for (let i = 0; i < moves.length; i++) {
         const mv = moves[i];
+        const legalCount = tempGame2.moves().length;
         tempGame2.move(mv.san);
         moveHistory.push({
           san: mv.san,
           from: mv.from,
           to: mv.to,
+          promotion: mv.promotion,
+          captured: mv.captured,
+          piece: mv.piece,
           fen: tempGame2.fen(),
-          eval: null,
-          classification: null,
-          color: mv.color
+          color: mv.color,
+          legalCount,
+          over: tempGame2.game_over(),
+          mate: tempGame2.in_checkmate(),
+          evalObj: null,
+          cls: null,
+          isBook: false,
+          openingName: null
         });
       }
       currentIndex = moveHistory.length - 1;
       board.position(game.fen());
+
+      markBook();
+
       updateBoardOverlay();
       renderMoveList(true);
       updateEvalBar(null);
       drawEvalGraph();
+      renderSummary();
+      renderVerdict();
+      const openingEl = document.getElementById('openingLine');
+      if (openingEl) {
+        const name = openingName || (moveHistory[currentIndex]?.openingName || '');
+        openingEl.textContent = name ? '📖 ' + stripEco(name) : '📖 (chưa rõ khai cuộc)';
+      }
       setStatus('Đã tải ' + moveHistory.length + ' nước đi', 'success');
       return true;
     } catch (err) {
@@ -422,64 +983,15 @@
     }
   }
 
-  // ========== PHÂN TÍCH ==========
-  async function analyzeGame() {
-    if (moveHistory.length === 0) {
-      setStatus('Chưa có ván đấu để phân tích', 'error');
-      return;
-    }
-    if (isAnalyzing) return;
-    stopAutoPlay();
-    isAnalyzing = true;
-    document.getElementById('btnAnalyze').disabled = true;
-    setStatus('Đang phân tích...', '');
-    const depth = useFallback ? 0 : 12;
-    try {
-      const startFen = new Chess().fen();
-      const startEval = await analyzePosition(startFen, depth);
-      let prevEval = startEval.cp;
-      for (let i = 0; i < moveHistory.length; i++) {
-        const move = moveHistory[i];
-        const afterEval = await analyzePosition(move.fen, depth);
-        move.eval = afterEval.cp;
-
-        let isBest = false;
-        if (afterEval.bestMove && afterEval.bestMove.length >= 4) {
-          const bFrom = afterEval.bestMove.slice(0, 2);
-          const bTo = afterEval.bestMove.slice(2, 4);
-          isBest = (move.from === bFrom && move.to === bTo);
-        }
-        const isBook = isBookMove(i, move);
-        move.classification = classifyMove(prevEval, afterEval.cp, isBest, isBook);
-        prevEval = afterEval.cp;
-
-        setStatus(`Đang phân tích ${i + 1}/${moveHistory.length}: ${move.san}`, '');
-        renderMoveList(false);
-        renderSummary();
-        await new Promise(r => setTimeout(r, 5));
-      }
-      setStatus('Phân tích hoàn tất', 'success');
-      drawEvalGraph();
-      updateEvalBar(moveHistory[currentIndex]?.eval ?? null);
-      renderSummary();
-      updateBoardOverlay();
-    } catch (err) {
-      setStatus('Lỗi phân tích: ' + err.message, 'error');
-    } finally {
-      isAnalyzing = false;
-      document.getElementById('btnAnalyze').disabled = false;
-    }
-  }
-
-  // ========== NHÃN DÁN NHỎ TRÊN QUÂN CỜ ==========
+  // ========== BOARD OVERLAY (nhãn trên quân cờ) ==========
   function updateBoardOverlay() {
     const overlay = document.getElementById('boardOverlay');
     overlay.innerHTML = '';
     if (currentIndex < 0 || currentIndex >= moveHistory.length) return;
 
     const move = moveHistory[currentIndex];
-    if (!move || !move.classification || !move.to) return;
-
+    if (!move || !move.cls || !move.to) return;
+    const k = move.cls.k;
     const squareEl = document.querySelector('#board .square-' + move.to);
     const boardEl = document.getElementById('board');
     if (!squareEl || !boardEl) return;
@@ -488,26 +1000,25 @@
     const bdRect = boardEl.getBoundingClientRect();
 
     const badge = document.createElement('div');
-    badge.className = 'piece-badge ' + move.classification.cls;
-    if (move.classification.cls === 'book') {
-      badge.innerHTML = BADGE_ICONS.book;
+    badge.className = 'piece-badge ' + k;
+    const sym = CLS[k]?.sym || '?';
+    if (k === 'book') {
+      badge.innerHTML = `<svg class="icon" viewBox="0 0 24 24"><path d="M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z"/></svg>`;
     } else {
-      badge.textContent = BADGE_ICONS[move.classification.cls] || '?';
+      badge.textContent = sym;
     }
 
-    // Đặt ở góc trên bên phải quân cờ, kích thước nhỏ gọn
-    const size = sqRect.width * 0.36; // ~36% ô cờ
+    const size = sqRect.width * 0.36;
     badge.style.width = size + 'px';
     badge.style.height = size + 'px';
     badge.style.fontSize = Math.max(9, size * 0.46) + 'px';
     badge.style.left = (sqRect.left - bdRect.left + sqRect.width * 0.78) + 'px';
     badge.style.top = (sqRect.top - bdRect.top + sqRect.height * 0.22) + 'px';
     badge.style.transform = 'translate(-50%, -50%)';
-
     overlay.appendChild(badge);
   }
 
-  // ========== DANH SÁCH NƯỚC ĐI (AUTO-SCROLL) ==========
+  // ========== MOVE LIST ==========
   function renderMoveList(shouldScroll) {
     const container = document.getElementById('moveList');
     if (moveHistory.length === 0) {
@@ -519,9 +1030,9 @@
       const m = moveHistory[i];
       const num = Math.floor(i / 2) + 1;
       const isWhite = m.color === 'w';
-      const evalStr = m.eval !== null ? (m.eval / 100).toFixed(1) : '—';
-      const badge = m.classification
-        ? `<span class="move-badge badge-${m.classification.cls}">${m.classification.label}</span>`
+      const evalStr = m.evalObj ? fmtScore(m.evalObj) : '—';
+      const badge = m.cls
+        ? `<span class="move-badge badge-${m.cls.k}">${CLS[m.cls.k].label}</span>`
         : '';
       html += `<div class="move-row ${i === currentIndex ? 'current' : ''}" data-idx="${i}">`;
       html += isWhite ? `<span class="move-num">${num}.</span>` : `<span class="move-num"></span>`;
@@ -536,7 +1047,6 @@
         goToMove(parseInt(el.dataset.idx));
       });
     });
-
     if (shouldScroll !== false) {
       const current = container.querySelector('.move-row.current');
       if (current) {
@@ -548,15 +1058,68 @@
 
   function renderSummary() {
     const el = document.getElementById('summary');
+    if (!el) return;
     const counts = {};
     moveHistory.forEach(m => {
-      if (m.classification) counts[m.classification.label] = (counts[m.classification.label] || 0) + 1;
+      if (m.cls) counts[m.cls.k] = (counts[m.cls.k] || 0) + 1;
     });
     if (Object.keys(counts).length === 0) { el.innerHTML = ''; return; }
-    el.innerHTML = Object.entries(counts).map(([k, v]) => `<span>${k}: ${v}</span>`).join('');
+    const order = ['brill', 'great', 'best', 'exc', 'good', 'book', 'forced', 'inacc', 'mist', 'miss', 'blun'];
+    let html = '';
+    for (const k of order) {
+      if (counts[k]) html += `<span>${CLS[k].label}: ${counts[k]}</span>`;
+    }
+    el.innerHTML = html;
   }
 
-  // ========== DI CHUYỂN ==========
+  // ========== VERDICT (huấn luyện viên) ==========
+  function renderVerdict() {
+    const el = document.getElementById('verdict');
+    if (!el) return;
+    if (currentIndex < 0 || currentIndex >= moveHistory.length) {
+      el.innerHTML = '';
+      return;
+    }
+    const m = moveHistory[currentIndex];
+    if (!m.cls) { el.innerHTML = ''; return; }
+    const c = CLS[m.cls.k];
+    const evStr = m.evalObj ? fmtScore(m.evalObj) : '—';
+    const dropStr = m.cls.drop >= 0.5 && !['book', 'forced'].includes(m.cls.k)
+      ? ` · −${m.cls.drop.toFixed(1)}% win chance` : '';
+    let bestTxt = '';
+    const before = currentIndex === 0 ? null : moveHistory[currentIndex - 1].evalObj;
+    if (before && before.best && BAD.has(m.cls.k)) {
+      const prevFen = currentIndex === 0 ? new Chess().fen() : moveHistory[currentIndex - 1].fen;
+      const bestSan = sanOf(prevFen, before.best);
+      bestTxt = `<div class="vline">Best: <b>${bestSan}</b> (${fmtScore(before)})</div>`;
+    }
+    const openingTxt = m.isBook && m.openingName ? `<div class="vline">📖 ${stripEco(m.openingName)}</div>` : '';
+    el.innerHTML = `
+      <div class="vtitle" style="color:${getColorVar(m.cls.k)}">${c.label} · ${m.san}</div>
+      <div>Eval ${evStr}${dropStr}</div>
+      ${bestTxt}
+      ${openingTxt}
+    `;
+  }
+  function getColorVar(k) {
+    const map = {
+      brill: 'var(--brill)', great: 'var(--great)', best: 'var(--best)',
+      exc: 'var(--exc)', good: 'var(--good)', book: 'var(--book)',
+      forced: 'var(--forced)', inacc: 'var(--inacc)', mist: 'var(--mist)',
+      miss: 'var(--miss)', blun: 'var(--blun)'
+    };
+    return map[k] || '#e0e0e0';
+  }
+
+  function sanOf(fen, uci) {
+    try {
+      const c = new Chess(fen);
+      const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+      return m ? m.san : uci;
+    } catch { return uci; }
+  }
+
+  // ========== GO TO MOVE ==========
   function goToMove(index) {
     if (index < 0 || index >= moveHistory.length) return;
     currentIndex = index;
@@ -565,8 +1128,14 @@
     board.position(tempGame.fen());
     updateBoardOverlay();
     renderMoveList(true);
-    updateEvalBar(moveHistory[index].eval);
+    updateEvalBar(moveHistory[index].evalObj);
     drawEvalGraph();
+    renderVerdict();
+    const openingEl = document.getElementById('openingLine');
+    if (openingEl) {
+      const name = moveHistory[index]?.openingName || openingName || '';
+      openingEl.textContent = name ? '📖 ' + stripEco(name) : '📖 (chưa rõ khai cuộc)';
+    }
   }
 
   function goToStart() {
@@ -577,17 +1146,21 @@
     renderMoveList(true);
     updateEvalBar(null);
     drawEvalGraph();
+    renderVerdict();
   }
 
-  function updateEvalBar(evalCp) {
+  // ========== EVAL BAR & GRAPH ==========
+  function updateEvalBar(ev) {
     const fill = document.getElementById('evalFill');
     const label = document.getElementById('evalLabel');
-    if (evalCp === null || evalCp === undefined) {
-      fill.style.width = '50%'; label.textContent = '0.0'; return;
+    if (!ev) {
+      fill.style.width = '50%';
+      label.textContent = '0.0';
+      return;
     }
-    const pct = Math.min(100, Math.max(0, 50 + evalCp / 20));
+    const pct = Math.min(100, Math.max(0, wpOf(ev)));
     fill.style.width = pct + '%';
-    label.textContent = (evalCp / 100).toFixed(1);
+    label.textContent = fmtScore(ev);
   }
 
   function drawEvalGraph() {
@@ -597,30 +1170,42 @@
     ctx.clearRect(0, 0, w, h);
     if (moveHistory.length === 0) {
       ctx.fillStyle = '#666'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('Chưa có dữ liệu', w / 2, h / 2); return;
+      ctx.fillText('Chưa có dữ liệu', w / 2, h / 2);
+      return;
     }
     ctx.strokeStyle = '#3a3a5c'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
     ctx.strokeStyle = '#f0c040'; ctx.lineWidth = 2; ctx.beginPath();
-    const stepX = w / Math.max(1, moveHistory.length - 1);
+    const stepX = w / Math.max(1, moveHistory.length);
     for (let i = 0; i < moveHistory.length; i++) {
-      const evalCp = moveHistory[i].eval ?? 0;
-      const y = h / 2 - (evalCp / 1000) * (h / 2 - 4);
-      const x = i * stepX;
-      const yy = Math.max(4, Math.min(h - 4, y));
-      if (i === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+      const ev = moveHistory[i].evalObj;
+      const wp = ev ? wpOf(ev) : 50;
+      const y = h - (wp / 100) * (h - 8) - 4;
+      const x = (i + 0.5) * stepX;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
     if (currentIndex >= 0 && currentIndex < moveHistory.length) {
-      const evalCp = moveHistory[currentIndex].eval ?? 0;
-      const y = h / 2 - (evalCp / 1000) * (h / 2 - 4);
-      const x = currentIndex * stepX;
+      const ev = moveHistory[currentIndex].evalObj;
+      const wp = ev ? wpOf(ev) : 50;
+      const y = h - (wp / 100) * (h - 8) - 4;
+      const x = (currentIndex + 0.5) * stepX;
       ctx.fillStyle = '#f0c040';
-      ctx.beginPath(); ctx.arc(x, Math.max(4, Math.min(h - 4, y)), 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
     }
+    // Click handler for graph
+    canvas.onclick = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const idx = Math.floor(x / rect.width * moveHistory.length);
+      if (idx >= 0 && idx < moveHistory.length) {
+        stopAutoPlay();
+        goToMove(idx);
+      }
+    };
   }
 
-  // ========== TỰ ĐỘNG PHÁT ==========
+  // ========== AUTOPLAY (NÚT ▶) ==========
   function startAutoPlay() {
     if (moveHistory.length === 0) {
       setStatus('Chưa có ván đấu để phát', 'error');
@@ -637,24 +1222,18 @@
       }
     }, 650);
   }
-
   function stopAutoPlay() {
-    if (autoPlayTimer) {
-      clearInterval(autoPlayTimer);
-      autoPlayTimer = null;
-    }
+    if (autoPlayTimer) { clearInterval(autoPlayTimer); autoPlayTimer = null; }
     isAutoPlaying = false;
     updatePlayButton();
   }
-
   function toggleAutoPlay() {
-    if (isAutoPlaying) stopAutoPlay();
-    else startAutoPlay();
+    if (isAutoPlaying) stopAutoPlay(); else startAutoPlay();
   }
-
   function updatePlayButton() {
     const btn = document.getElementById('btnPlay');
     const icon = document.getElementById('playIcon');
+    if (!btn || !icon) return;
     if (isAutoPlaying) {
       btn.classList.add('playing');
       icon.innerHTML = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
@@ -664,7 +1243,7 @@
     }
   }
 
-  // ========== DANH SÁCH VÁN ==========
+  // ========== CHESS.COM FETCH ==========
   function renderGameList() {
     const el = document.getElementById('gameList');
     if (fetchedGames.length === 0) {
@@ -709,10 +1288,6 @@
         if (g && g.pgn) {
           document.getElementById('pgnInput').value = g.pgn;
           loadPgn(g.pgn);
-          const u = document.getElementById('username').value.trim().toLowerCase();
-          const isWhite = (g.white?.username || '').toLowerCase() === u;
-          board.orientation(isWhite ? 'white' : 'black');
-          updateBoardOverlay();
           setStatus(`Đã chọn ván: ${g.white?.username || '?'} vs ${g.black?.username || '?'}`, 'success');
         } else {
           setStatus('Ván này không có PGN.', 'error');
@@ -733,15 +1308,12 @@
       const archiveData = await archiveRes.json();
       const archives = archiveData.archives;
       if (!archives || archives.length === 0) throw new Error('Không có ván đấu nào');
-
       let allGames = [];
       for (let i = archives.length - 1; i >= 0 && allGames.length < count; i--) {
         const res = await fetch(archives[i]);
         if (!res.ok) continue;
         const data = await res.json();
-        if (data.games && data.games.length) {
-          allGames = data.games.concat(allGames);
-        }
+        if (data.games && data.games.length) allGames = data.games.concat(allGames);
       }
       allGames.sort((a, b) => (b.end_time || 0) - (a.end_time || 0));
       fetchedGames = allGames.slice(0, count);
@@ -761,26 +1333,35 @@
     el.className = 'status' + (type ? ' ' + type : '');
   }
 
-  // ========== SỰ KIỆN ==========
-  document.getElementById('btnPrev').addEventListener('click', () => { stopAutoPlay(); goToMove(currentIndex - 1); });
-  document.getElementById('btnNext').addEventListener('click', () => { stopAutoPlay(); goToMove(currentIndex + 1); });
-  document.getElementById('btnStart').addEventListener('click', goToStart);
-  document.getElementById('btnEnd').addEventListener('click', () => {
-    stopAutoPlay();
-    if (moveHistory.length > 0) goToMove(moveHistory.length - 1);
+  // ========== INIT ==========
+  document.addEventListener('DOMContentLoaded', async () => {
+    initEngine();
+    await loadOpenings();
+    // Fetch default games
+    setTimeout(() => {
+      if (!document.getElementById('gameList').classList.contains('visible')) {
+        fetchGames().catch(() => {});
+      }
+    }, 500);
   });
-  document.getElementById('btnPlay').addEventListener('click', toggleAutoPlay);
 
-  document.getElementById('btnLoadPgn').addEventListener('click', () => {
-    const pgn = document.getElementById('pgnInput').value.trim();
-    if (!pgn) { setStatus('Vui lòng dán PGN', 'error'); return; }
-    loadPgn(pgn);
+  // Event bindings
+  window.addEventListener('load', () => {
+    document.getElementById('btnPrev').addEventListener('click', () => { stopAutoPlay(); goToMove(currentIndex - 1); });
+    document.getElementById('btnNext').addEventListener('click', () => { stopAutoPlay(); goToMove(currentIndex + 1); });
+    document.getElementById('btnStart').addEventListener('click', goToStart);
+    document.getElementById('btnEnd').addEventListener('click', () => { stopAutoPlay(); if (moveHistory.length > 0) goToMove(moveHistory.length - 1); });
+    document.getElementById('btnPlay').addEventListener('click', toggleAutoPlay);
+    document.getElementById('btnLoadPgn').addEventListener('click', () => {
+      const pgn = document.getElementById('pgnInput').value.trim();
+      if (!pgn) { setStatus('Vui lòng dán PGN', 'error'); return; }
+      loadPgn(pgn);
+    });
+    document.getElementById('btnAnalyze').addEventListener('click', analyzeGame2Pass);
+    document.getElementById('btnFetch').addEventListener('click', fetchGames);
+    setStatus('Sẵn sàng. Nhập tên người chơi hoặc dán PGN.', '');
   });
-  document.getElementById('btnAnalyze').addEventListener('click', analyzeGame);
-  document.getElementById('btnFetch').addEventListener('click', fetchGames);
 
-  initEngine();
-  setStatus('Sẵn sàng. Nhập tên người chơi hoặc dán PGN.', '');
 })();
 </script>
 </body>
