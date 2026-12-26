@@ -12,13 +12,44 @@
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background: #1a1a2e; color: #e0e0e0; min-height: 100vh; padding: 20px;
   }
-  .container { max-width: 1200px; margin: 0 auto; }
+  .container { max-width: 1220px; margin: 0 auto; }
   h1 { text-align: center; font-size: 1.5rem; margin-bottom: 16px; color: #f0c040; }
   .layout { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
   .board-section { flex: 0 0 480px; }
   .panel { flex: 1; min-width: 320px; max-width: 520px; }
-  #board { width: 480px; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
-  .controls { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+  /* Bao bàn cờ + lớp phủ nhãn trên quân */
+  .board-wrapper {
+    position: relative; width: 480px; border-radius: 8px; overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5); background: #2d5943;
+  }
+  #board { width: 100%; }
+  #boardOverlay {
+    position: absolute; inset: 0; pointer-events: none; z-index: 10;
+  }
+  .piece-badge {
+    position: absolute; width: 14.5%; height: 14.5%;
+    transform: translate(-62%, -38%);
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    font-size: 0.75rem; font-weight: 800; line-height: 1;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.45);
+    border: 1.5px solid rgba(255,255,255,0.35);
+    animation: popIn 0.18s ease-out;
+  }
+  .piece-badge .icon { width: 72%; height: 72%; fill: #fff; }
+  .piece-badge.book { background: #b57c4a; border-color: #e8c39e; }
+  .piece-badge.best { background: #4caf50; }
+  .piece-badge.excellent { background: #2e9e5b; }
+  .piece-badge.good { background: #3b82a6; }
+  .piece-badge.inaccuracy { background: #e0a82e; color: #1a1a2e; }
+  .piece-badge.mistake { background: #e07b39; color: #1a1a2e; }
+  .piece-badge.blunder { background: #d93829; }
+  .piece-badge.brilliant { background: #1abc9c; }
+  .piece-badge.great { background: #26a69a; }
+  @keyframes popIn { from { transform: translate(-62%, -38%) scale(0.4); opacity: 0; } to { transform: translate(-62%, -38%) scale(1); opacity: 1; } }
+
+  .controls { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
   .controls button {
     padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer;
     background: #3a3a5c; color: #e0e0e0; font-size: 0.9rem; transition: background 0.2s;
@@ -27,6 +58,19 @@
   .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
   .controls button.primary { background: #f0c040; color: #1a1a2e; font-weight: 600; }
   .controls button.primary:hover { background: #ffd060; }
+  .controls button.playing { background: #d93829; color: #fff; }
+
+  /* Nút Play giống hình */
+  .btn-play {
+    width: 44px; height: 34px; padding: 0 !important;
+    background: #2b2b2b !important; border-radius: 10px !important;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid #3d3d3d !important; color: #cfcfcf !important;
+  }
+  .btn-play:hover { background: #3a3a3a !important; }
+  .btn-play.playing { background: #4a2a2a !important; border-color: #7a3a3a !important; }
+  .btn-play svg { width: 16px; height: 16px; fill: currentColor; }
+
   .input-group { margin-bottom: 12px; }
   .input-group label { display: block; font-size: 0.85rem; color: #aaa; margin-bottom: 4px; }
   .input-group input, .input-group select, .input-group textarea {
@@ -37,7 +81,7 @@
   .row { display: flex; gap: 10px; }
   .row .input-group { flex: 1; margin-bottom: 12px; }
   .game-list {
-    max-height: 220px; overflow-y: auto; margin-top: 8px; border-radius: 6px;
+    max-height: 200px; overflow-y: auto; margin-top: 8px; border-radius: 6px;
     background: #22223a; padding: 6px; display: none;
   }
   .game-list.visible { display: block; }
@@ -62,7 +106,7 @@
   .status { font-size: 0.85rem; color: #aaa; margin-top: 8px; min-height: 1.2em; }
   .status.error { color: #e06060; }
   .status.success { color: #60c060; }
-  .move-list { max-height: 240px; overflow-y: auto; margin-top: 12px; border-radius: 6px; background: #22223a; padding: 8px; }
+  .move-list { max-height: 240px; overflow-y: auto; margin-top: 12px; border-radius: 6px; background: #22223a; padding: 8px; scroll-behavior: smooth; }
   .move-row {
     display: flex; align-items: center; padding: 4px 6px; border-radius: 4px;
     font-size: 0.85rem; cursor: pointer;
@@ -98,7 +142,7 @@
   .engine-status.fallback { color: #f0c040; }
   @media (max-width: 1020px) {
     .board-section { flex: 0 0 100%; }
-    #board { width: 100%; max-width: 480px; margin: 0 auto; }
+    .board-wrapper { width: 100%; max-width: 480px; margin: 0 auto; }
   }
 </style>
 </head>
@@ -107,12 +151,18 @@
   <h1>♟ Phân tích ván đấu Chess.com</h1>
   <div class="layout">
     <div class="board-section">
-      <div id="board"></div>
+      <div class="board-wrapper">
+        <div id="board"></div>
+        <div id="boardOverlay"></div>
+      </div>
       <div class="controls">
-        <button id="btnStart">⏮</button>
-        <button id="btnPrev">◀</button>
-        <button id="btnNext">▶</button>
-        <button id="btnEnd">⏭</button>
+        <button id="btnStart" title="Đầu ván">⏮</button>
+        <button id="btnPrev" title="Nước trước">◀</button>
+        <button id="btnPlay" class="btn-play" title="Tự động phát">
+          <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button id="btnNext" title="Nước sau">▶</button>
+        <button id="btnEnd" title="Cuối ván">⏭</button>
       </div>
       <div class="eval-bar-container">
         <div class="eval-bar-fill" id="evalFill" style="width: 50%"></div>
@@ -172,11 +222,32 @@
   let useFallback = false;
   let openingName = null;
   let fetchedGames = [];
+  let autoPlayTimer = null;
+  let isAutoPlaying = false;
+  let currentOrientation = 'white';
 
+  // Icon SVG cho từng loại nhãn trên quân cờ
+  const BADGE_ICONS = {
+    book: `<svg class="icon" viewBox="0 0 24 24"><path d="M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z"/></svg>`,
+    best: `★`,
+    excellent: `!`,
+    good: `✓`,
+    inaccuracy: `?!`,
+    mistake: `?`,
+    blunder: `??`
+  };
+
+  // ========== KHỞI TẠO BÀN CỜ ==========
   board = Chessboard('board', {
     position: 'start',
     draggable: false,
     pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+  });
+
+  // Tự động căn chỉnh overlay khi resize
+  window.addEventListener('resize', () => {
+    board.resize();
+    updateBoardOverlay();
   });
 
   // ========== STOCKFISH ==========
@@ -309,6 +380,7 @@
 
   // ========== TẢI PGN ==========
   function loadPgn(pgn) {
+    stopAutoPlay();
     try {
       const tempGame = new Chess();
       tempGame.load_pgn(pgn);
@@ -327,18 +399,22 @@
       const tempGame2 = new Chess();
       const moves = game.history({ verbose: true });
       for (let i = 0; i < moves.length; i++) {
-        tempGame2.move(moves[i].san);
+        const mv = moves[i];
+        tempGame2.move(mv.san);
         moveHistory.push({
-          san: moves[i].san,
+          san: mv.san,
+          from: mv.from,
+          to: mv.to,
           fen: tempGame2.fen(),
           eval: null,
           classification: null,
-          color: moves[i].color
+          color: mv.color
         });
       }
       currentIndex = moveHistory.length - 1;
       board.position(game.fen());
-      renderMoveList();
+      updateBoardOverlay();
+      renderMoveList(true);
       updateEvalBar(null);
       drawEvalGraph();
       setStatus('Đã tải ' + moveHistory.length + ' nước đi', 'success');
@@ -356,6 +432,7 @@
       return;
     }
     if (isAnalyzing) return;
+    stopAutoPlay();
     isAnalyzing = true;
     document.getElementById('btnAnalyze').disabled = true;
     setStatus('Đang phân tích...', '');
@@ -368,21 +445,28 @@
         const move = moveHistory[i];
         const afterEval = await analyzePosition(move.fen, depth);
         move.eval = afterEval.cp;
-        const isBest = afterEval.bestMove &&
-          move.san.startsWith(afterEval.bestMove.slice(0, 2)) &&
-          move.san.includes(afterEval.bestMove.slice(2, 4));
+
+        let isBest = false;
+        if (afterEval.bestMove && afterEval.bestMove.length >= 4) {
+          const bFrom = afterEval.bestMove.slice(0, 2);
+          const bTo = afterEval.bestMove.slice(2, 4);
+          isBest = (move.from === bFrom && move.to === bTo);
+        }
+
         const isBook = isBookMove(i, move);
         move.classification = classifyMove(prevEval, afterEval.cp, isBest, isBook);
         prevEval = afterEval.cp;
+
         setStatus(`Đang phân tích ${i + 1}/${moveHistory.length}: ${move.san}`, '');
-        renderMoveList();
+        renderMoveList(false);
         renderSummary();
-        await new Promise(r => setTimeout(r, 10));
+        await new Promise(r => setTimeout(r, 5));
       }
       setStatus('Phân tích hoàn tất', 'success');
       drawEvalGraph();
       updateEvalBar(moveHistory[currentIndex]?.eval ?? null);
       renderSummary();
+      updateBoardOverlay();
     } catch (err) {
       setStatus('Lỗi phân tích: ' + err.message, 'error');
     } finally {
@@ -391,8 +475,42 @@
     }
   }
 
-  // ========== RENDER ==========
-  function renderMoveList() {
+  // ========== OVERLAY NHÃN DÁN TRÊN QUÂN CỜ ==========
+  function updateBoardOverlay() {
+    const overlay = document.getElementById('boardOverlay');
+    overlay.innerHTML = '';
+    if (currentIndex < 0 || currentIndex >= moveHistory.length) return;
+
+    const move = moveHistory[currentIndex];
+    if (!move || !move.classification || !move.to) return;
+
+    const squareEl = document.querySelector('#board .square-' + move.to);
+    const boardEl = document.getElementById('board');
+    if (!squareEl || !boardEl) return;
+
+    const sqRect = squareEl.getBoundingClientRect();
+    const bdRect = boardEl.getBoundingClientRect();
+
+    const badge = document.createElement('div');
+    badge.className = 'piece-badge ' + move.classification.cls;
+    if (move.classification.cls === 'book') {
+      badge.innerHTML = BADGE_ICONS.book;
+    } else {
+      badge.textContent = BADGE_ICONS[move.classification.cls] || '?';
+    }
+
+    // Nếu bàn cờ lật (đen ở dưới), toạ độ ô vẫn đúng qua getBoundingClientRect
+    const left = (sqRect.left - bdRect.left) + sqRect.width * 0.85;
+    const top = (sqRect.top - bdRect.top) - sqRect.height * 0.08;
+    badge.style.left = (sqRect.left - bdRect.left + sqRect.width * 0.82) + 'px';
+    badge.style.top = (sqRect.top - bdRect.top + sqRect.height * 0.02) + 'px';
+    badge.style.transform = 'translate(-50%, -50%)';
+
+    overlay.appendChild(badge);
+  }
+
+  // ========== RENDER DANH SÁCH NƯỚC ĐI ==========
+  function renderMoveList(shouldScroll) {
     const container = document.getElementById('moveList');
     if (moveHistory.length === 0) {
       container.innerHTML = '<div style="color: #666; text-align: center; padding: 20px;">Chưa có ván đấu</div>';
@@ -415,10 +533,20 @@
     }
     container.innerHTML = html;
     container.querySelectorAll('.move-row').forEach(el => {
-      el.addEventListener('click', () => goToMove(parseInt(el.dataset.idx)));
+      el.addEventListener('click', () => {
+        stopAutoPlay();
+        goToMove(parseInt(el.dataset.idx));
+      });
     });
-    const current = container.querySelector('.move-row.current');
-    if (current) current.scrollIntoView({ block: 'nearest' });
+
+    // Tự động cuộn xuống nước hiện tại
+    if (shouldScroll !== false) {
+      const current = container.querySelector('.move-row.current');
+      if (current) {
+        const top = current.offsetTop - container.offsetTop - container.clientHeight / 2 + current.clientHeight / 2;
+        container.scrollTo({ top: top, behavior: 'smooth' });
+      }
+    }
   }
 
   function renderSummary() {
@@ -431,14 +559,26 @@
     el.innerHTML = Object.entries(counts).map(([k, v]) => `<span>${k}: ${v}</span>`).join('');
   }
 
+  // ========== DI CHUYỂN & CẬP NHẬT ==========
   function goToMove(index) {
     if (index < 0 || index >= moveHistory.length) return;
     currentIndex = index;
     const tempGame = new Chess();
     for (let i = 0; i <= index; i++) tempGame.move(moveHistory[i].san);
     board.position(tempGame.fen());
-    renderMoveList();
+    updateBoardOverlay();
+    renderMoveList(true);
     updateEvalBar(moveHistory[index].eval);
+    drawEvalGraph();
+  }
+
+  function goToStart() {
+    stopAutoPlay();
+    currentIndex = -1;
+    board.position('start');
+    document.getElementById('boardOverlay').innerHTML = '';
+    renderMoveList(true);
+    updateEvalBar(null);
     drawEvalGraph();
   }
 
@@ -483,6 +623,53 @@
     }
   }
 
+  // ========== TỰ ĐỘNG PHÁT (NÚT ▶) ==========
+  function startAutoPlay() {
+    if (moveHistory.length === 0) {
+      setStatus('Chưa có ván đấu để phát', 'error');
+      return;
+    }
+    if (currentIndex >= moveHistory.length - 1) {
+      // Nếu đang ở cuối thì quay lại đầu
+      goToStart();
+    }
+    isAutoPlaying = true;
+    updatePlayButton();
+    autoPlayTimer = setInterval(() => {
+      if (currentIndex < moveHistory.length - 1) {
+        goToMove(currentIndex + 1);
+      } else {
+        stopAutoPlay();
+      }
+    }, 650); // Tốc độ vừa phải: ~0.65s mỗi nước
+  }
+
+  function stopAutoPlay() {
+    if (autoPlayTimer) {
+      clearInterval(autoPlayTimer);
+      autoPlayTimer = null;
+    }
+    isAutoPlaying = false;
+    updatePlayButton();
+  }
+
+  function toggleAutoPlay() {
+    if (isAutoPlaying) stopAutoPlay();
+    else startAutoPlay();
+  }
+
+  function updatePlayButton() {
+    const btn = document.getElementById('btnPlay');
+    const icon = document.getElementById('playIcon');
+    if (isAutoPlaying) {
+      btn.classList.add('playing');
+      icon.innerHTML = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'; // Icon pause
+    } else {
+      btn.classList.remove('playing');
+      icon.innerHTML = '<path d="M8 5v14l11-7z"/>'; // Icon play
+    }
+  }
+
   // ========== DANH SÁCH VÁN GẦN NHẤT ==========
   function renderGameList() {
     const el = document.getElementById('gameList');
@@ -520,6 +707,7 @@
     el.classList.add('visible');
     el.querySelectorAll('.game-item').forEach(item => {
       item.addEventListener('click', () => {
+        stopAutoPlay();
         el.querySelectorAll('.game-item').forEach(i => i.classList.remove('selected'));
         item.classList.add('selected');
         const idx = parseInt(item.dataset.idx);
@@ -527,6 +715,12 @@
         if (g && g.pgn) {
           document.getElementById('pgnInput').value = g.pgn;
           loadPgn(g.pgn);
+          // Nếu người dùng đang đen, tự lật bàn cờ
+          const u = document.getElementById('username').value.trim().toLowerCase();
+          const isWhite = (g.white?.username || '').toLowerCase() === u;
+          currentOrientation = isWhite ? 'white' : 'black';
+          board.orientation(currentOrientation);
+          updateBoardOverlay();
           setStatus(`Đã chọn ván: ${g.white?.username || '?'} vs ${g.black?.username || '?'}`, 'success');
         } else {
           setStatus('Ván này không có PGN.', 'error');
@@ -576,10 +770,15 @@
   }
 
   // ========== SỰ KIỆN ==========
-  document.getElementById('btnPrev').addEventListener('click', () => goToMove(currentIndex - 1));
-  document.getElementById('btnNext').addEventListener('click', () => goToMove(currentIndex + 1));
-  document.getElementById('btnStart').addEventListener('click', () => goToMove(0));
-  document.getElementById('btnEnd').addEventListener('click', () => goToMove(moveHistory.length - 1));
+  document.getElementById('btnPrev').addEventListener('click', () => { stopAutoPlay(); goToMove(currentIndex - 1); });
+  document.getElementById('btnNext').addEventListener('click', () => { stopAutoPlay(); goToMove(currentIndex + 1); });
+  document.getElementById('btnStart').addEventListener('click', goToStart);
+  document.getElementById('btnEnd').addEventListener('click', () => {
+    stopAutoPlay();
+    if (moveHistory.length > 0) goToMove(moveHistory.length - 1);
+  });
+  document.getElementById('btnPlay').addEventListener('click', toggleAutoPlay);
+
   document.getElementById('btnLoadPgn').addEventListener('click', () => {
     const pgn = document.getElementById('pgnInput').value.trim();
     if (!pgn) { setStatus('Vui lòng dán PGN', 'error'); return; }
