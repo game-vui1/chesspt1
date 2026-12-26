@@ -18,7 +18,7 @@
   .board-section { flex: 0 0 480px; }
   .panel { flex: 1; min-width: 320px; max-width: 520px; }
 
-  /* Bao bàn cờ + lớp phủ nhãn trên quân */
+  /* Bao bàn cờ + overlay nhãn */
   .board-wrapper {
     position: relative; width: 480px; border-radius: 8px; overflow: hidden;
     box-shadow: 0 4px 20px rgba(0,0,0,0.5); background: #2d5943;
@@ -27,27 +27,30 @@
   #boardOverlay {
     position: absolute; inset: 0; pointer-events: none; z-index: 10;
   }
+
+  /* Nhãn dán nhỏ gọn trên quân cờ (~38% ô cờ) */
   .piece-badge {
-    position: absolute; width: 14.5%; height: 14.5%;
-    transform: translate(-62%, -38%);
+    position: absolute;
+    width: 11.5%; height: 11.5%;
     display: flex; align-items: center; justify-content: center;
     border-radius: 50%;
-    font-size: 0.75rem; font-weight: 800; line-height: 1;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.45);
-    border: 1.5px solid rgba(255,255,255,0.35);
-    animation: popIn 0.18s ease-out;
+    font-size: 0.62rem; font-weight: 800; line-height: 1;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.55);
+    border: 1px solid rgba(255,255,255,0.28);
+    animation: popIn 0.16s ease-out;
   }
-  .piece-badge .icon { width: 72%; height: 72%; fill: #fff; }
-  .piece-badge.book { background: #b57c4a; border-color: #e8c39e; }
+  .piece-badge .icon { width: 68%; height: 68%; fill: #fff; }
+  .piece-badge.book { background: #b57c4a; border-color: #e6c19b; }
   .piece-badge.best { background: #4caf50; }
   .piece-badge.excellent { background: #2e9e5b; }
   .piece-badge.good { background: #3b82a6; }
   .piece-badge.inaccuracy { background: #e0a82e; color: #1a1a2e; }
   .piece-badge.mistake { background: #e07b39; color: #1a1a2e; }
   .piece-badge.blunder { background: #d93829; }
-  .piece-badge.brilliant { background: #1abc9c; }
-  .piece-badge.great { background: #26a69a; }
-  @keyframes popIn { from { transform: translate(-62%, -38%) scale(0.4); opacity: 0; } to { transform: translate(-62%, -38%) scale(1); opacity: 1; } }
+  @keyframes popIn {
+    from { transform: scale(0.4); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
 
   .controls { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
   .controls button {
@@ -58,7 +61,6 @@
   .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
   .controls button.primary { background: #f0c040; color: #1a1a2e; font-weight: 600; }
   .controls button.primary:hover { background: #ffd060; }
-  .controls button.playing { background: #d93829; color: #fff; }
 
   /* Nút Play giống hình */
   .btn-play {
@@ -120,7 +122,7 @@
     margin-left: 6px; padding: 1px 7px; border-radius: 3px;
     font-size: 0.68rem; font-weight: 700; white-space: nowrap;
   }
-  .badge-book { background: #5a4a7a; color: #d0b0ff; }
+  .badge-book { background: #b57c4a; color: #fff; }
   .badge-best { background: #2a6a2a; color: #90ff90; }
   .badge-excellent { background: #2a5a3a; color: #80ffa0; }
   .badge-good { background: #2a4a5a; color: #80c0ff; }
@@ -224,27 +226,23 @@
   let fetchedGames = [];
   let autoPlayTimer = null;
   let isAutoPlaying = false;
-  let currentOrientation = 'white';
 
-  // Icon SVG cho từng loại nhãn trên quân cờ
   const BADGE_ICONS = {
     book: `<svg class="icon" viewBox="0 0 24 24"><path d="M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z"/></svg>`,
-    best: `★`,
-    excellent: `!`,
-    good: `✓`,
-    inaccuracy: `?!`,
-    mistake: `?`,
-    blunder: `??`
+    best: '★',
+    excellent: '!',
+    good: '✓',
+    inaccuracy: '?!',
+    mistake: '?',
+    blunder: '??'
   };
 
-  // ========== KHỞI TẠO BÀN CỜ ==========
   board = Chessboard('board', {
     position: 'start',
     draggable: false,
     pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
   });
 
-  // Tự động căn chỉnh overlay khi resize
   window.addEventListener('resize', () => {
     board.resize();
     updateBoardOverlay();
@@ -287,7 +285,7 @@
     }
   }
 
-  // ========== LOGIC ĐÁNH GIÁ ==========
+  // ========== ĐÁNH GIÁ ==========
   function cpToWinProb(cp) {
     return 1 / (1 + Math.exp(-0.00368208 * cp));
   }
@@ -358,7 +356,6 @@
     });
   }
 
-  // ========== BOOK & PHÂN LOẠI ==========
   function isBookMove(index, move) {
     if (openingName && openingName !== 'Unknown' && index < 12) return true;
     if (index < 10) return true;
@@ -452,7 +449,6 @@
           const bTo = afterEval.bestMove.slice(2, 4);
           isBest = (move.from === bFrom && move.to === bTo);
         }
-
         const isBook = isBookMove(i, move);
         move.classification = classifyMove(prevEval, afterEval.cp, isBest, isBook);
         prevEval = afterEval.cp;
@@ -475,7 +471,7 @@
     }
   }
 
-  // ========== OVERLAY NHÃN DÁN TRÊN QUÂN CỜ ==========
+  // ========== NHÃN DÁN NHỎ TRÊN QUÂN CỜ ==========
   function updateBoardOverlay() {
     const overlay = document.getElementById('boardOverlay');
     overlay.innerHTML = '';
@@ -499,17 +495,19 @@
       badge.textContent = BADGE_ICONS[move.classification.cls] || '?';
     }
 
-    // Nếu bàn cờ lật (đen ở dưới), toạ độ ô vẫn đúng qua getBoundingClientRect
-    const left = (sqRect.left - bdRect.left) + sqRect.width * 0.85;
-    const top = (sqRect.top - bdRect.top) - sqRect.height * 0.08;
-    badge.style.left = (sqRect.left - bdRect.left + sqRect.width * 0.82) + 'px';
-    badge.style.top = (sqRect.top - bdRect.top + sqRect.height * 0.02) + 'px';
+    // Đặt ở góc trên bên phải quân cờ, kích thước nhỏ gọn
+    const size = sqRect.width * 0.36; // ~36% ô cờ
+    badge.style.width = size + 'px';
+    badge.style.height = size + 'px';
+    badge.style.fontSize = Math.max(9, size * 0.46) + 'px';
+    badge.style.left = (sqRect.left - bdRect.left + sqRect.width * 0.78) + 'px';
+    badge.style.top = (sqRect.top - bdRect.top + sqRect.height * 0.22) + 'px';
     badge.style.transform = 'translate(-50%, -50%)';
 
     overlay.appendChild(badge);
   }
 
-  // ========== RENDER DANH SÁCH NƯỚC ĐI ==========
+  // ========== DANH SÁCH NƯỚC ĐI (AUTO-SCROLL) ==========
   function renderMoveList(shouldScroll) {
     const container = document.getElementById('moveList');
     if (moveHistory.length === 0) {
@@ -539,12 +537,11 @@
       });
     });
 
-    // Tự động cuộn xuống nước hiện tại
     if (shouldScroll !== false) {
       const current = container.querySelector('.move-row.current');
       if (current) {
         const top = current.offsetTop - container.offsetTop - container.clientHeight / 2 + current.clientHeight / 2;
-        container.scrollTo({ top: top, behavior: 'smooth' });
+        container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
       }
     }
   }
@@ -559,7 +556,7 @@
     el.innerHTML = Object.entries(counts).map(([k, v]) => `<span>${k}: ${v}</span>`).join('');
   }
 
-  // ========== DI CHUYỂN & CẬP NHẬT ==========
+  // ========== DI CHUYỂN ==========
   function goToMove(index) {
     if (index < 0 || index >= moveHistory.length) return;
     currentIndex = index;
@@ -623,16 +620,13 @@
     }
   }
 
-  // ========== TỰ ĐỘNG PHÁT (NÚT ▶) ==========
+  // ========== TỰ ĐỘNG PHÁT ==========
   function startAutoPlay() {
     if (moveHistory.length === 0) {
       setStatus('Chưa có ván đấu để phát', 'error');
       return;
     }
-    if (currentIndex >= moveHistory.length - 1) {
-      // Nếu đang ở cuối thì quay lại đầu
-      goToStart();
-    }
+    if (currentIndex >= moveHistory.length - 1) goToStart();
     isAutoPlaying = true;
     updatePlayButton();
     autoPlayTimer = setInterval(() => {
@@ -641,7 +635,7 @@
       } else {
         stopAutoPlay();
       }
-    }, 650); // Tốc độ vừa phải: ~0.65s mỗi nước
+    }, 650);
   }
 
   function stopAutoPlay() {
@@ -663,14 +657,14 @@
     const icon = document.getElementById('playIcon');
     if (isAutoPlaying) {
       btn.classList.add('playing');
-      icon.innerHTML = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'; // Icon pause
+      icon.innerHTML = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
     } else {
       btn.classList.remove('playing');
-      icon.innerHTML = '<path d="M8 5v14l11-7z"/>'; // Icon play
+      icon.innerHTML = '<path d="M8 5v14l11-7z"/>';
     }
   }
 
-  // ========== DANH SÁCH VÁN GẦN NHẤT ==========
+  // ========== DANH SÁCH VÁN ==========
   function renderGameList() {
     const el = document.getElementById('gameList');
     if (fetchedGames.length === 0) {
@@ -715,11 +709,9 @@
         if (g && g.pgn) {
           document.getElementById('pgnInput').value = g.pgn;
           loadPgn(g.pgn);
-          // Nếu người dùng đang đen, tự lật bàn cờ
           const u = document.getElementById('username').value.trim().toLowerCase();
           const isWhite = (g.white?.username || '').toLowerCase() === u;
-          currentOrientation = isWhite ? 'white' : 'black';
-          board.orientation(currentOrientation);
+          board.orientation(isWhite ? 'white' : 'black');
           updateBoardOverlay();
           setStatus(`Đã chọn ván: ${g.white?.username || '?'} vs ${g.black?.username || '?'}`, 'success');
         } else {
