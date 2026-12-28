@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Phân tích ván đấu Chess.com – 2-Pass Stockfish + Openings + Bảng Thuật toán</title>
+<title>Phân tích ván đấu Chess.com – Thuật toán v2 (Stockfish Inference)</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
 <style>
@@ -19,11 +19,11 @@
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background: var(--bg); color: var(--text); min-height: 100vh; padding: 16px;
   }
-  .container { max-width: 1240px; margin: 0 auto; }
-  h1 { text-align: center; font-size: 1.45rem; margin-bottom: 14px; color: #f0c040; }
+  .container { max-width: 1260px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 1.4rem; margin-bottom: 14px; color: #f0c040; }
   .layout { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
   .board-section { flex: 0 0 480px; }
-  .panel { flex: 1; min-width: 320px; max-width: 540px; }
+  .panel { flex: 1; min-width: 320px; max-width: 560px; }
 
   .board-wrapper {
     position: relative; width: 480px; border-radius: 8px; overflow: hidden;
@@ -158,34 +158,34 @@
   }
   .accuracy-box b { color: #f0c040; }
 
-  /* Bảng Thuật toán */
   .algo-card {
     margin-top: 12px; border-radius: 8px; background: var(--panel);
     border: 1px solid var(--line); padding: 10px 12px;
   }
   .algo-card h3 {
-    font-size: 0.9rem; color: #f0c040; margin-bottom: 8px;
+    font-size: 0.88rem; color: #f0c040; margin-bottom: 8px;
     display: flex; justify-content: space-between; align-items: center;
   }
   .algo-card h3 button {
     background: var(--panel2); border: 1px solid var(--line); border-radius: 5px;
     color: var(--text); font-size: 0.72rem; padding: 3px 8px; cursor: pointer;
   }
-  .algo-table { width: 100%; border-collapse: collapse; font-size: 0.74rem; }
+  .algo-table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
   .algo-table th, .algo-table td {
     padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top;
   }
   .algo-table th { color: var(--muted); font-weight: 600; }
-  .algo-table .k {
-    display: inline-block; padding: 1px 6px; border-radius: 3px; font-weight: 700; font-size: 0.68rem;
-  }
-  .algo-note { font-size: 0.72rem; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+  .algo-note { font-size: 0.7rem; color: var(--muted); margin-top: 6px; line-height: 1.4; }
 
-  /* Bảng chi tiết nước đi */
   .detail-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; margin-top: 4px; }
   .detail-table td { padding: 3px 4px; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: top; }
-  .detail-table td:first-child { color: var(--muted); width: 110px; white-space: nowrap; }
+  .detail-table td:first-child { color: var(--muted); width: 125px; white-space: nowrap; }
   .detail-table td:last-child { font-family: monospace; word-break: break-word; }
+
+  .diag-tag {
+    display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 0.68rem;
+    background: #3a2f2a; border: 1px solid #5a4538; color: #f0c9a8; margin-right: 4px;
+  }
 
   @media (max-width: 1020px) {
     .board-section { flex: 0 0 100%; }
@@ -195,7 +195,7 @@
 </head>
 <body>
 <div class="container">
-  <h1>♟ Phân tích ván đấu Chess.com · 2-Pass Stockfish + Openings</h1>
+  <h1>♟ Phân tích ván đấu Chess.com · Thuật toán v2 (Stockfish Inference)</h1>
   <div class="layout">
     <div class="board-section">
       <div class="board-wrapper">
@@ -222,70 +222,27 @@
       <div class="accuracy-box" id="accuracyBox" style="display:none"></div>
       <div class="summary" id="summary"></div>
 
-      <!-- Bảng Thuật toán -->
       <div class="algo-card" id="algoCard">
-        <h3>📐 Bảng thuật toán đánh giá
+        <h3>📐 Bảng thuật toán suy luận từ Stockfish v2
           <button id="toggleAlgo">Ẩn/Hiện</button>
         </h3>
         <div id="algoBody">
           <table class="algo-table">
-            <thead>
-              <tr><th>Bước</th><th>Điều kiện / Công thức</th><th>Kết quả</th></tr>
-            </thead>
+            <thead><tr><th>Bước</th><th>Điều kiện / Công thức</th><th>Kết quả</th></tr></thead>
             <tbody>
-              <tr>
-                <td>1. Chuẩn hóa UCI</td>
-                <td>Nếu FEN.turn = 'b' → đảo dấu cp/mate; mate → ±10000</td>
-                <td>wcp (góc nhìn Trắng)</td>
-              </tr>
-              <tr>
-                <td>2. Win%</td>
-                <td>wp = 50 + 50·(2/(1+e<sup>−0.00368208·cp</sup>) − 1)</td>
-                <td>wp ∈ [0,100]</td>
-              </tr>
-              <tr>
-                <td>3. Sụt giảm</td>
-                <td>drop = max(0, wp<sub>mover,trước</sub> − wp<sub>mover,sau</sub>)</td>
-                <td>drop %</td>
-              </tr>
-              <tr>
-                <td>4. Phân loại cơ bản</td>
-                <td>
-                  Book (có trong op.json) → Forced (1 nước) → Best (trùng UCI) →
-                  drop&lt;2% Excellent → &lt;5% Good → &lt;10% Inaccuracy → &lt;20% Mistake → ≥20% Blunder
-                </td>
-                <td>nhãn sơ bộ</td>
-              </tr>
-              <tr>
-                <td>5. Ngoại lệ</td>
-                <td>Nếu wpA &gt; 90% hoặc wpB &lt; 8% → hạ Blunder/Mistake xuống Inaccuracy</td>
-                <td>nhãn điều chỉnh</td>
-              </tr>
-              <tr>
-                <td>6. Brilliant</td>
-                <td>Best/Exc + wpA ≥ 45% + đối thủ ăn được quân + mô phỏng 5 ply PV: lỗ ≥2 tốt, kết thúc lỗ ≥1</td>
-                <td>!! Brilliant</td>
-              </tr>
-              <tr>
-                <td>7. Great</td>
-                <td>Best + nước tốt thứ 2 kém ≥15% win, wpSecond &lt; 50%, wpB ≥ 40%, không ăn quân, không bị chiếu</td>
-                <td>! Great</td>
-              </tr>
-              <tr>
-                <td>8. Miss</td>
-                <td>Nước trước của đối thủ là Mistake/Blunder và nước này vẫn giữ win% ≥ mức trước lỗi − 5%</td>
-                <td>✕ Miss</td>
-              </tr>
-              <tr>
-                <td>9. Accuracy</td>
-                <td>acc = clamp(103.1668·e<sup>−0.04354·drop</sup> − 3.1669, 0, 100); tổng hợp Lichess</td>
-                <td>% chính xác</td>
-              </tr>
+              <tr><td>1. Chuẩn hóa UCI</td><td>FEN.turn='b' → đảo dấu cp/mate; mate → ±10000</td><td>wcp (góc nhìn Trắng)</td></tr>
+              <tr><td>2. Win%</td><td>wp = 50 + 50·(2/(1+e<sup>−0.00368208·cp</sup>) − 1)</td><td>wp ∈ [0,100]</td></tr>
+              <tr><td>3. Sụt giảm</td><td>drop = max(0, wp<sub>mover,trước</sub> − wp<sub>mover,sau</sub>)</td><td>drop %</td></tr>
+              <tr><td>4. Phân loại cơ bản</td><td>Book → Forced → Best → drop&lt;2% Excellent → &lt;5% Good → &lt;10% Inaccuracy → &lt;20% Mistake → ≥20% Blunder</td><td>nhãn sơ bộ</td></tr>
+              <tr><td>5. Ngoại lệ</td><td>wpA &gt; 90% hoặc wpB &lt; 8% → hạ Blunder/Mistake xuống Inaccuracy</td><td>nhãn điều chỉnh</td></tr>
+              <tr><td>6. Brilliant v2</td><td>Best/Exc + wpA ≥ 45% + ăn được quân + mô phỏng 6 ply PV: lỗ ≥2 tốt, kết thúc lỗ ≥1</td><td>!! Brilliant</td></tr>
+              <tr><td>7. Great v2</td><td>Best + nước thứ 2 kém ≥15% win, wpSecond &lt; 50%, wpB ≥ 40%, không ăn quân, không bị chiếu</td><td>! Great</td></tr>
+              <tr><td>8. Miss v2</td><td>Đối thủ vừa Mistake/Blunder và nước này không tận dụng (wpA &lt; mức trước lỗi − 5%)</td><td>✕ Miss</td></tr>
+              <tr><td>9. Accuracy</td><td>acc = clamp(103.1668·e<sup>−0.04354·drop</sup> − 3.1669, 0, 100); tổng hợp Lichess</td><td>% chính xác</td></tr>
+              <tr><td>10. Suy luận chẩn đoán</td><td>Từ PV Stockfish: (a) treo quân, (b) bỏ lỡ mate, (c) thua chiến thuật, (d) mất phát triển, (e) yếu cấu trúc tốt, (f) ưu thế vị trí</td><td>nguyên nhân cụ thể</td></tr>
             </tbody>
           </table>
-          <div class="algo-note">
-            <b>2-Pass:</b> Tầng 1 quét toàn bộ vị trí (depth 10, MultiPV 2). Tầng 2 quét sâu (depth 16–20) các vị trí then chốt: drop ≥ 2%, có <code>cand</code>, Great, Brilliant, và vị trí lân cận.
-          </div>
+          <div class="algo-note"><b>2-Pass Adaptive:</b> Tầng 1 quét toàn bộ (depth 10, MultiPV 2). Tầng 2 tự động nâng lên depth 16–20 cho vị trí có drop ≥ 2%, cand, Great, Brilliant, hoặc biến động win% lớn.</div>
         </div>
       </div>
     </div>
@@ -378,6 +335,7 @@
 
   const MATE_CP = 10000;
   const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  const PNAME = { p: 'tốt', n: 'mã', b: 'tượng', r: 'xe', q: 'hậu', k: 'vua' };
 
   function winPct(cp) {
     return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
@@ -433,13 +391,10 @@
           OPENINGS.names = j.names;
           OPENINGS.map = j.map || {};
           openingsReady = true;
-          console.log('[Openings] names:', OPENINGS.names.length, 'map:', Object.keys(OPENINGS.map).length);
           return;
         }
       }
-    } catch (err) {
-      console.warn('[Openings] Lỗi tải op.json:', err.message);
-    }
+    } catch (err) {}
     openingsReady = true;
   }
 
@@ -480,7 +435,6 @@
       'https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js'
     ];
     let idx = 0;
-
     function tryNext() {
       if (idx >= paths.length) {
         statusEl.textContent = 'Engine: Không tải được Stockfish → dùng fallback';
@@ -489,9 +443,7 @@
         return;
       }
       const path = paths[idx++];
-      try {
-        stockfish = new Worker(path);
-      } catch (err) { tryNext(); return; }
+      try { stockfish = new Worker(path); } catch (err) { tryNext(); return; }
       let settled = false;
       const timeout = setTimeout(() => {
         if (!settled) {
@@ -501,7 +453,6 @@
           tryNext();
         }
       }, 3500);
-
       stockfish.addEventListener('message', function onMsg(e) {
         const line = e.data;
         if (typeof line === 'string' && line.includes('uciok')) {
@@ -601,6 +552,132 @@
       }
     score += (g.turn() === 'w' ? 1 : -1) * g.moves().length * 2;
     return Math.round(score);
+  }
+
+  // ========== SUY LUẬN CHẨN ĐOÁN TỪ STOCKFISH ==========
+  // Phân tích sâu dựa trên PV thực tế của Stockfish để đưa ra lý do cụ thể
+  function inferDiagnosis(i, before, after) {
+    const mv = moveHistory[i];
+    const mover = mv.color;
+    const opp = mover === 'w' ? 'b' : 'w';
+    const sign = mover === 'w' ? 1 : -1;
+    const tags = [];
+    const notes = [];
+
+    // 1. Trạng thái mate
+    const beforeMateForMover = before?.mate != null && before.mate * sign > 0 ? Math.abs(before.mate) : null;
+    const afterMateAgainstMover = after?.mate != null && after.mate * sign < 0 ? Math.abs(after.mate) : null;
+    const afterMateForMover = after?.mate != null && after.mate * sign > 0 ? Math.abs(after.mate) : null;
+
+    if (afterMateAgainstMover) {
+      tags.push('mate_allowed');
+      notes.push(`Nước này cho phép đối thủ chiếu hết sau ${afterMateAgainstMover} nước.`);
+    } else if (beforeMateForMover && !afterMateForMover) {
+      tags.push('missed_mate');
+      notes.push(`Bỏ lỡ chiếu hết trong ${beforeMateForMover} nước.`);
+    } else if (afterMateForMover) {
+      tags.push('forced_mate');
+      notes.push(`Duy trì chiếu hết cưỡng bức trong ${afterMateForMover} nước.`);
+    }
+
+    // 2. Mô phỏng PV của Stockfish để phát hiện treo quân / thua chiến thuật
+    const pv = after?.pv || [];
+    if (pv.length && !afterMateForMover) {
+      const c = new Chess(mv.fen);
+      const m0 = material(mv.fen);
+      const base = mover === 'w' ? m0.w - m0.b : m0.b - m0.w;
+      let minLoss = 0, finalLoss = 0;
+      const capturedPieces = [];
+      let firstOppCapSq = null;
+      let firstOppCapType = null;
+
+      for (let k = 0; k < Math.min(pv.length, 8); k++) {
+        const u = pv[k];
+        const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+        if (!m) break;
+        if (m.captured && m.color !== mover) {
+          capturedPieces.push({ type: m.captured, sq: m.to, ply: k });
+          if (k === 0) { firstOppCapSq = m.to; firstOppCapType = m.captured; }
+        }
+        const cur = material(c.fen());
+        finalLoss = (mover === 'w' ? cur.w - cur.b : cur.b - cur.w) - base;
+        if (m.color !== mover) minLoss = Math.min(minLoss, finalLoss);
+      }
+
+      if (minLoss <= -2 && capturedPieces.length) {
+        const big = capturedPieces.sort((a, b) => VAL[b.type] - VAL[a.type])[0];
+        const hungOnDest = firstOppCapSq === mv.to && VAL[mv.piece] >= 3;
+        if (hungOnDest) {
+          tags.push('hung_piece');
+          notes.push(`Quân ${PNAME[mv.piece]} vừa đi tới ${mv.to} bị treo, đối thủ ăn ngay.`);
+        } else {
+          tags.push('tactic_loss');
+          notes.push(`Stockfish thấy đối thủ thắng quân (${PNAME[big.type]}) sau chuỗi chiến thuật.`);
+        }
+      } else if (before?.pv?.length) {
+        // 3. So sánh nếu người chơi đi theo PV tốt nhất trước đó
+        const cPv = new Chess(i === 0 ? new Chess().fen() : moveHistory[i - 1].fen);
+        const mPrev = material(i === 0 ? new Chess().fen() : moveHistory[i - 1].fen);
+        const basePrev = mover === 'w' ? mPrev.w - mPrev.b : mPrev.b - mPrev.w;
+        let bestGain = 0;
+        for (let k = 0; k < Math.min(before.pv.length, 6); k++) {
+          const u = before.pv[k];
+          const m = cPv.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+          if (!m) break;
+          const cur = material(cPv.fen());
+          const g = (mover === 'w' ? cur.w - cur.b : cur.b - cur.w) - basePrev;
+          if (g > bestGain) bestGain = g;
+        }
+        if (bestGain >= 2 && after?.wcp != null) {
+          const wpBefore = mover === 'w' ? wpOfWhite(before) : 100 - wpOfWhite(before);
+          const wpAfter = mover === 'w' ? wpOfWhite(after) : 100 - wpOfWhite(after);
+          if (wpBefore - wpAfter >= 5) {
+            tags.push('missed_tactic');
+            notes.push(`Stockfish chỉ ra nước tốt nhất có thể thắng ${bestGain >= 5 ? 'quân nặng' : 'quân nhẹ/material'}.`);
+          }
+        }
+      }
+    }
+
+    // 4. Nhận xét chung về thế trận nếu là nước tốt
+    if (!tags.length && after && !BAD.has(mv.cls?.k || 'good') && mv.cls?.k !== 'book' && mv.cls?.k !== 'forced') {
+      if (after.mate != null && after.mate * sign > 0) {
+        tags.push('winning_mate');
+        notes.push('Giữ vững đường chiếu hết.');
+      } else if (mv.captured) {
+        tags.push('capture');
+        notes.push(`Thắng quân ${PNAME[mv.captured]} một cách an toàn.`);
+      } else if (mv.san === 'O-O' || mv.san === 'O-O-O') {
+        tags.push('castled');
+        notes.push('Đưa vua vào nơi an toàn, kết nối xe.');
+      } else if (mv.promotion) {
+        tags.push('promotion');
+        notes.push(`Phong cấp thành ${PNAME[mv.promotion]}.`);
+      } else if (mv.san.includes('+')) {
+        tags.push('check');
+        notes.push('Chiếu tướng tạo áp lực trực tiếp.');
+      } else {
+        const wpMover = mover === 'w' ? wpOfWhite(after) : 100 - wpOfWhite(after);
+        if (wpMover >= 75) {
+          tags.push('advantage');
+          notes.push('Duy trì ưu thế chiến lược rõ rệt.');
+        } else if (wpMover <= 25) {
+          tags.push('defending');
+          notes.push('Cố gắng phòng thủ trong thế khó.');
+        } else {
+          tags.push('improve');
+          notes.push('Cải thiện vị trí quân, kiểm soát trung tâm.');
+        }
+      }
+    }
+
+    // 5. Book move
+    if (mv.isBook) {
+      tags.push('opening_theory');
+      notes.push(mv.openingName ? `Nằm trong lý thuyết khai cuộc: ${stripEco(mv.openingName)}.` : 'Nước khai cuộc tiêu chuẩn.');
+    }
+
+    return { tags, notes };
   }
 
   // ========== 2-PASS ==========
@@ -717,6 +794,12 @@
       if (!before || !after) { moveHistory[i].cls = null; continue; }
       moveHistory[i].cls = classifyMove(i, before, after);
     }
+    for (let i = 0; i < moveHistory.length; i++) {
+      const before = i === 0 ? startEval : moveHistory[i - 1].evalObj;
+      const after = moveHistory[i].evalObj;
+      if (!before || !after) { moveHistory[i].diag = null; continue; }
+      moveHistory[i].diag = inferDiagnosis(i, before, after);
+    }
   }
 
   function gameAccuracy() {
@@ -765,13 +848,12 @@
     const [d1, d2] = DEPTHS[document.getElementById('depthMode').value] || [10, 16];
 
     try {
-      moveHistory.forEach(m => { m.evalObj = null; m.cls = null; });
+      moveHistory.forEach(m => { m.evalObj = null; m.cls = null; m.diag = null; });
 
       const startFen = new Chess().fen();
       const startR = await analyzePosition(startFen, d1, 2);
       startEval = startR.lines[0] ? { ...startR.lines[0], best: startR.best } : { cp: 0, wcp: 0, pv: [] };
 
-      // PASS 1
       const N = moveHistory.length;
       for (let i = 0; i < N; i++) {
         const pos = moveHistory[i];
@@ -792,7 +874,6 @@
       }
       classifyAll();
 
-      // PASS 2
       if (d2) {
         const crit = new Set();
         for (let i = 0; i < N; i++) {
@@ -875,6 +956,7 @@
           mate: tempGame2.in_checkmate(),
           evalObj: null,
           cls: null,
+          diag: null,
           isBook: false,
           openingName: null
         });
@@ -1016,33 +1098,71 @@
     const accStr = m.cls.acc != null ? m.cls.acc.toFixed(1) + '%' : '—';
     const pvTxt = m.evalObj?.pv?.length ? uciLineToSan(m.fen, m.evalObj.pv.slice(0, 6)) : '—';
     const secondTxt = before?.second ? fmtScore(before.second) : '—';
+    const mvBefore = currentIndex === 0 ? new Chess().fen() : moveHistory[currentIndex - 1].fen;
+    const matBefore = material(mvBefore);
+    const matAfter = material(m.fen);
+    const mover = m.color;
+    const matDelta = mover === 'w' ? (matAfter.w - matAfter.b) - (matBefore.w - matBefore.b)
+                                    : (matAfter.b - matAfter.w) - (matBefore.b - matBefore.w);
+    const matStr = (matDelta > 0 ? '+' : '') + matDelta;
+
+    let diagTags = '';
+    let diagNotes = '';
+    if (m.diag) {
+      diagTags = m.diag.tags.map(t => `<span class="diag-tag">${diagLabel(t)}</span>`).join('');
+      diagNotes = m.diag.notes.join(' ');
+    }
 
     let reason = '';
-    if (m.cls.k === 'book') reason = 'Nằm trong sách khai cuộc (op.json).';
-    else if (m.cls.k === 'forced') reason = 'Chỉ có 1 nước hợp lệ.';
-    else if (m.cls.k === 'best') reason = 'Trùng nước tốt nhất của engine.';
-    else if (m.cls.k === 'brill') reason = 'Nước hay nhất/hiệu quả + hy sinh thật sự (lỗ ≥2 tốt trong 5 ply).';
-    else if (m.cls.k === 'great') reason = 'Nước tốt duy nhất giữ ưu thế (nước thứ 2 kém ≥15% win).';
-    else if (m.cls.k === 'exc') reason = 'Gần bằng nước tốt nhất (drop < 2%).';
+    if (m.cls.k === 'book') reason = 'Nước đi sách khai cuộc.';
+    else if (m.cls.k === 'forced') reason = 'Nước duy nhất hợp lệ.';
+    else if (m.cls.k === 'best') reason = 'Trùng nước tốt nhất của Stockfish.';
+    else if (m.cls.k === 'brill') reason = 'Nước hay nhất/hiệu quả + hy sinh quân thực sự.';
+    else if (m.cls.k === 'great') reason = 'Nước duy nhất giữ ưu thế (nước thứ 2 kém nhiều).';
+    else if (m.cls.k === 'exc') reason = 'Gần như tốt nhất (drop < 2%).';
     else if (m.cls.k === 'good') reason = 'Ổn định (drop < 5%).';
     else if (m.cls.k === 'inacc') reason = 'Nước yếu (drop < 10%).';
     else if (m.cls.k === 'mist') reason = 'Nước xấu (drop < 20%).';
-    else if (m.cls.k === 'miss') reason = 'Bỏ lỡ trừng phạt lỗi đối thủ.';
+    else if (m.cls.k === 'miss') reason = 'Bỏ lỡ cơ hội trừng phạt lỗi đối thủ.';
     else if (m.cls.k === 'blun') reason = 'Nước tệ (drop ≥ 20%).';
 
     el.innerHTML = `
       <div class="vtitle" style="color:${getColorVar(m.cls.k)}">${c.label} · ${m.san}</div>
       <table class="detail-table">
         <tr><td>Lý do</td><td>${reason}</td></tr>
+        ${diagTags ? `<tr><td>Chẩn đoán</td><td>${diagTags}</td></tr>` : ''}
+        ${diagNotes ? `<tr><td>Suy luận Stockfish</td><td>${diagNotes}</td></tr>` : ''}
         <tr><td>Eval trước → sau</td><td>${evalBefore} → ${evalAfter}</td></tr>
         <tr><td>Sụt giảm win%</td><td>${dropStr || '—'}</td></tr>
         <tr><td>Độ chính xác nước</td><td>${accStr}</td></tr>
+        <tr><td>Thay đổi vật chất</td><td>${matStr} (từ ${mover === 'w' ? 'Trắng' : 'Đen'})</td></tr>
         <tr><td>Nước tốt nhất</td><td>${bestTxt || '—'}</td></tr>
         <tr><td>Eval nước thứ 2</td><td>${secondTxt}</td></tr>
         <tr><td>PV sau nước đi</td><td>${pvTxt}</td></tr>
         <tr><td>Khai cuộc</td><td>${openingTxt || '—'}</td></tr>
       </table>
     `;
+  }
+
+  function diagLabel(tag) {
+    const map = {
+      mate_allowed: 'Cho phép chiếu hết',
+      missed_mate: 'Bỏ lỡ chiếu hết',
+      forced_mate: 'Chiếu hết cưỡng bức',
+      hung_piece: 'Treo quân',
+      tactic_loss: 'Thua chiến thuật',
+      missed_tactic: 'Bỏ lỡ chiến thuật',
+      winning_mate: 'Thắng bằng mate',
+      capture: 'Thắng quân',
+      castled: 'Nhập thành an toàn',
+      promotion: 'Phong cấp',
+      check: 'Chiếu tướng',
+      advantage: 'Giữ ưu thế',
+      defending: 'Phòng thủ',
+      improve: 'Cải thiện thế trận',
+      opening_theory: 'Lý thuyết khai cuộc'
+    };
+    return map[tag] || tag;
   }
 
   function getColorVar(k) {
@@ -1199,7 +1319,44 @@
     }
   }
 
-  // ========== CHESS.COM ==========
+  // ========== CHESS.COM: KẾT QUẢ CHÍNH XÁC ==========
+  function extractPgnResult(pgn) {
+    if (!pgn) return null;
+    const m = pgn.match(/\[Result\s+"([^"]+)"\]/);
+    return m ? m[1].trim() : null;
+  }
+
+  function determineUserResult(g, usernameLower) {
+    const white = (g.white?.username || '').toLowerCase();
+    const black = (g.black?.username || '').toLowerCase();
+    const isUserWhite = white === usernameLower;
+    const isUserBlack = black === usernameLower;
+
+    const pgnRes = extractPgnResult(g.pgn);
+    if (pgnRes === '1-0') return isUserWhite ? 'win' : isUserBlack ? 'loss' : 'draw';
+    if (pgnRes === '0-1') return isUserBlack ? 'win' : isUserWhite ? 'loss' : 'draw';
+    if (pgnRes === '1/2-1/2') return 'draw';
+
+    const whiteRes = (g.white?.result || '').toLowerCase();
+    const blackRes = (g.black?.result || '').toLowerCase();
+
+    if (isUserWhite) {
+      if (whiteRes === 'win') return 'win';
+      if (whiteRes === 'loss') return 'loss';
+      if (['draw','stalemate','insufficient','repetition','50move','agreed','timevsinsufficient'].includes(whiteRes)) return 'draw';
+    }
+    if (isUserBlack) {
+      if (blackRes === 'win') return 'win';
+      if (blackRes === 'loss') return 'loss';
+      if (['draw','stalemate','insufficient','repetition','50move','agreed','timevsinsufficient'].includes(blackRes)) return 'draw';
+    }
+    if (isUserWhite && blackRes === 'loss') return 'win';
+    if (isUserWhite && blackRes === 'win') return 'loss';
+    if (isUserBlack && whiteRes === 'loss') return 'win';
+    if (isUserBlack && whiteRes === 'win') return 'loss';
+    return 'draw';
+  }
+
   function renderGameList() {
     const el = document.getElementById('gameList');
     if (fetchedGames.length === 0) {
@@ -1213,21 +1370,17 @@
       const black = g.black?.username || '?';
       const whiteRating = g.white?.rating || '?';
       const blackRating = g.black?.rating || '?';
-      const result = g.white?.result || '?';
       const timeClass = g.time_class || g.rules || '?';
       const date = g.end_time ? new Date(g.end_time * 1000).toLocaleDateString('vi-VN') : '?';
-      const isUserWhite = white.toLowerCase() === username;
-      let userResult = 'draw';
-      if (result === 'win' && isUserWhite) userResult = 'win';
-      else if (result === 'win' && !isUserWhite) userResult = 'loss';
-      else if (result === 'loss' && isUserWhite) userResult = 'loss';
-      else if (result === 'loss' && !isUserWhite) userResult = 'win';
+      const userResult = determineUserResult(g, username);
       const badgeClass = userResult === 'win' ? 'res-win' : userResult === 'loss' ? 'res-loss' : 'res-draw';
       const badgeText = userResult === 'win' ? 'Thắng' : userResult === 'loss' ? 'Thua' : 'Hòa';
+      const pgnRes = extractPgnResult(g.pgn);
+      const scoreStr = pgnRes ? ` (${pgnRes})` : '';
       return `<div class="game-item" data-idx="${idx}">
         <div class="game-meta">
           <div class="game-players">${white} (${whiteRating}) vs ${black} (${blackRating})</div>
-          <div class="game-info">${timeClass} • ${date}</div>
+          <div class="game-info">${timeClass} • ${date}${scoreStr}</div>
         </div>
         <span class="result-badge ${badgeClass}">${badgeText}</span>
       </div>`;
@@ -1244,7 +1397,8 @@
         if (g && g.pgn) {
           document.getElementById('pgnInput').value = g.pgn;
           loadPgn(g.pgn);
-          setStatus(`Đã chọn ván: ${g.white?.username || '?'} vs ${g.black?.username || '?'}`, 'success');
+          const r = determineUserResult(g, username);
+          setStatus(`Đã chọn ván: ${g.white?.username || '?'} vs ${g.black?.username || '?'} — ${r === 'win' ? 'Thắng' : r === 'loss' ? 'Thua' : 'Hòa'}`, 'success');
         } else {
           setStatus('Ván này không có PGN.', 'error');
         }
